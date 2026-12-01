@@ -5,7 +5,7 @@ test('directory search, filters, favorites and persistent URL saving',async({pag
  await expect(page).toHaveURL(/\/directory\//);
  const q=page.locator('#directory-query');
  const results=page.locator('#directory-results');
- for(const [query,name] of [['track aircraft','ADSB.lol'],['PDF verkleinern','PDF24'],['사진 위치 정보','Jimpl']]){
+ for(const [query,name] of [['track aircraft','ADSB.lol'],['PDF verkleinern','PDF24'],['사진 위치 정보','Jimpl']] as const){
  await q.fill(query);await expect(results.getByRole('link',{name,exact:true})).toBeVisible();}
  await q.fill('');await page.locator('#directory-category').selectOption('Mathematics');
  await expect(results.getByRole('link',{name:'Desmos',exact:true})).toBeVisible();
