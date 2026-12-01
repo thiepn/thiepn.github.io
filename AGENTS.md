@@ -36,3 +36,5 @@ Do not remove substantive educational lessons, domain explanations, real records
 - Report feature verification, repository-wide checks and production authorization separately. Unrelated failures must remain visible and cannot be called a clean release.
 - Full main Quality and exact-SHA owner-controlled deployment remain authoritative. No merge, deployment, paid infrastructure, repository-setting changes or destructive action without explicit authorization.
 - Stop once requested work and applicable checks are complete; if a check cannot be completed, state exactly what remains.
+
+<!-- Production qualification -->
