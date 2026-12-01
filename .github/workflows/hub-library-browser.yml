@@ -1,6 +1,33 @@
 name: Hub device Library browsers
 on:
   pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'package*.json'
+      - 'astro.config.*'
+      - 'tsconfig*.json'
+      - 'playwright*.config.*'
+      - 'vendor/**'
+      - 'src/lib/workspace/**'
+      - 'src/lib/hub-*.ts'
+      - 'src/lib/account/**'
+      - 'src/lib/reading-pilot.ts'
+      - 'src/scripts/workspace-*.ts'
+      - 'src/scripts/hub-*.ts'
+      - 'src/scripts/portal-*.ts'
+      - 'src/components/workspace/**'
+      - 'src/components/hub/**'
+      - 'src/styles/**'
+      - 'src/layouts/**'
+      - 'src/pages/home/**'
+      - 'src/pages/library/**'
+      - 'src/pages/index.astro'
+      - 'src/pages/hub-release.json.ts'
+      - 'src/data/**'
+      - 'release-hub.json'
+      - 'tests/hub-library/**'
+      - 'scripts/qualify-hub-release.mjs'
+  workflow_dispatch:
   push:
     branches: [main]
 permissions:

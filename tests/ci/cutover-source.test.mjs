@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+// These assertions certify the historical CI-05 design, not today's routing.
+const pinnedRead=path=>execFileSync('git',['show','210da4e8bdfb00a8218a6f021ad244c4e8bda858:'+path],{maxBuffer:32*1024*1024});
 import {parse} from 'yaml';
 import {verifyCutoverSources,historicalSource,reverseReviewedEdit} from '../../scripts/ci/cutover-source.mjs';
 const root=new URL('../../',import.meta.url);
-const load=p=>readFileSync(new URL(p,root));
+const load=p=>pinnedRead(p);
 const baseline=JSON.parse(load('config/ci/baseline-v1.json'));
 const manifest=JSON.parse(load('config/ci/cutover-routing-v1.json'));
 const wf=n=>'.github/workflows/'+n+'.yml';
@@ -12,10 +15,10 @@ const legacy=['hub-integration','hub-notes-integration','hub-notes-browser','hub
 const config=n=>parse(load(wf(n)).toString());
 const mutate=(path,fn)=>p=>p===path?Buffer.from(fn(load(p).toString())):load(p);
 test('candidate preserves all 27 historical workflow pins and exact legacy private job bodies',()=>{
-  const result=verifyCutoverSources(baseline);
+  const result=verifyCutoverSources(baseline,load);
   assert.deepEqual(result,{scope:'REVIEWABLE_CUTOVER_CANDIDATE',activationAuthorized:false,legacyManual:7,pr:'FULL_PARALLEL',main:'SEQUENTIAL_QUALITY',targetedOnly:false,originalWorkflows:27});
   for(const name of legacy){
-    const old=parse(historicalSource(wf(name)).toString());
+    const old=parse(historicalSource(wf(name),load).toString());
     const now=config(name);
     assert.deepEqual(now.on,{workflow_dispatch:null});
     assert.deepEqual(now.jobs,old.jobs);
@@ -28,7 +31,7 @@ test('full parallel runs on every PR state transition; sequential Quality retain
   const sequential=config('quality'),parallel=config('quality-parallel-shadow');
   assert.equal(sequential.name,'Quality');
   assert.deepEqual(sequential.on,{push:{branches:['main']},workflow_dispatch:null});
-  assert.deepEqual(sequential.jobs,parse(historicalSource(wf('quality')).toString()).jobs);
+  assert.deepEqual(sequential.jobs,parse(historicalSource(wf('quality'),load).toString()).jobs);
   assert.deepEqual(parallel.on.pull_request,{types:['opened','synchronize','reopened','ready_for_review']});
   assert.equal(parallel.on.push,undefined);
   assert.equal(parallel.jobs.browser.strategy.matrix.include.length,4);

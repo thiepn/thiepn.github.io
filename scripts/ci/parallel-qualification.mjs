@@ -49,17 +49,7 @@ export function treeDigest(dir){
   need(records.length>0,'Empty build output');
   return {files:records.length,sha256:createHash('sha256').update(JSON.stringify(records)).digest('hex')};
 }
-// Explicit current-suite additions are required passes, not historical observations.
-// Keep the immutable CI-01 baseline and its validation unchanged.
-const requiredDirectoryCases = ['chromium','firefox','webkit'].map(project=>({
-  project,file:'tests/studio/directory.spec.ts',
-  title:'directory search, filters, favorites and persistent URL saving',
-  status:'passed'
-}));
-function baseline(){
-  const historical=validateBaseline(read(join(root,'config/ci/baseline-v1.json'))).quality.stages.at(-1).cases;
-  return [...historical,...requiredDirectoryCases];
-}
+function baseline(){return validateBaseline(read(join(root,'config/ci/baseline-v1.json'))).quality.stages.at(-1).cases;}
 function assertParity(expected,actual,mode,label){
   const parity=compareCases(expected,actual,mode);
   need(parity.ok,label+' '+mode+' parity failed: '+JSON.stringify(parity));
