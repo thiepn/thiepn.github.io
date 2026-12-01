@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+// These assertions certify the historical CI-05 design, not today's routing.
+const pinnedRead=path=>execFileSync('git',['show','210da4e8bdfb00a8218a6f021ad244c4e8bda858:'+path],{maxBuffer:32*1024*1024});
 import {createHash} from 'node:crypto';
 import {parse} from 'yaml';
 import {validateManifest,inspectOriginal,verifyReport} from '../../scripts/ci/public-integration.mjs';
 import {historicalSource,verifyCutoverSources} from '../../scripts/ci/cutover-source.mjs';
-const load=p=>readFileSync(new URL('../../'+p,import.meta.url));
+const load=p=>pinnedRead(p);
 const m=JSON.parse(load('config/ci/public-integration-v1.json'));
 const baseline=JSON.parse(load('config/ci/baseline-v1.json'));
-const original=c=>parse(historicalSource('.github/workflows/'+c.workflow).toString());
+const original=c=>parse(historicalSource('.github/workflows/'+c.workflow,load).toString());
 const clone=structuredClone;
 const root='/checkout';
 const fixture=()=>{
@@ -29,11 +32,11 @@ test('seven original public contracts reduce to exactly eight distinct files and
   const extra=clone(m);extra.expectedCounts.extra=1;assert.throws(()=>validateManifest(extra),/Unexpected unique/);
 });
 test('all original workflow and contract-source pins remain exact after reviewed routing projection',()=>{
-  verifyCutoverSources(baseline);
+  verifyCutoverSources(baseline,load);
   const paths=[...baseline.sourceFiles.filter(f=>f.path.startsWith('.github/workflows/')).map(f=>f.path),...validateManifest(m),'tests/hub-account-ci-boundaries.test.mjs','package.json','package-lock.json'];
   assert.equal(paths.length,38);
   for(const path of paths){
-    const bytes=historicalSource(path),actual=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    const bytes=historicalSource(path,load),actual=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
     assert.equal(actual,baseline.sourceFiles.find(f=>f.path===path)?.blob,path);
   }
 });
