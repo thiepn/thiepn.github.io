@@ -12,6 +12,7 @@ const payload = JSON.stringify(projects).replaceAll('<', '\\u003c');
 <WorkspaceShell view="search">
   <div class="portal-search-page page-shell" data-portal-search-page>
     <div class="portal-search-scopes" role="tablist" aria-label="Search scope" data-search-scopes hidden>{[['apps', 'Apps'], ['actions', 'Actions'], ['resources', 'My resources']].map(([scope, label]) => <button type="button" role="tab" id={`scope-${scope}`} aria-controls={`search-${scope}`} aria-selected={scope === 'apps' ? 'true' : 'false'} tabindex={scope === 'apps' ? 0 : -1} data-search-scope-choice={scope}>{label}</button>)}</div>
+    <p><a href="/directory/">Browse useful websites — Directory</a></p>
     <form class="portal-search-form" role="search" action="/search/" method="get" data-public-search-form>
       <label for="app-query" data-public-query-label>App name or task</label>
       <div><input type="search" id="app-query" name="q" placeholder="Try merge PDF or Scripture memory" maxlength="200" autocomplete="off" spellcheck="false" data-portal-query /><button type="submit">Search</button></div>
