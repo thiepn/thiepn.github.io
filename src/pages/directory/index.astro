@@ -1,0 +1,36 @@
+---
+import WorkspaceShell from '../../components/workspace/WorkspaceShell.astro';
+import { resources } from '../../lib/directory';
+---
+<WorkspaceShell view="search">
+<section class="directory page-shell">
+<a href="/search/">← Hub search</a>
+<h1>Directory</h1><p>Find a website by what you want to do.</p>
+<label for="directory-query">Search websites</label>
+<input id="directory-query" type="search" placeholder="Track aircraft, PDF verkleinern, 사진 위치 정보"/>
+<div class="filters"><label>Category <select id="directory-category"><option value="">All categories</option>{[...new Set(resources.map(r=>r.category))].sort().map(c=><option>{c}</option>)}<option>Personal</option></select></label><label><input id="directory-favorites" type="checkbox"/> Favorites only</label></div>
+<form id="directory-add"><label for="directory-url">Save a website</label><div class="add"><input id="directory-url" required placeholder="example.com"/><input id="directory-title" placeholder="Optional name"/><button>Save</button></div></form>
+<p id="directory-message" role="status"></p><p id="directory-count" aria-live="polite"></p>
+<div id="directory-results">{resources.map(r=><article><a href={r.url} target="_blank" rel="noopener noreferrer">{r.name}</a><p>{r.description}</p></article>)}</div>
+</section>
+</WorkspaceShell>
+<script>
+import {resources,safeUrl,searchResources,type Resource} from '../../lib/directory';
+const query=document.querySelector<HTMLInputElement>('#directory-query')!;
+const category=document.querySelector<HTMLSelectElement>('#directory-category')!;
+const only=document.querySelector<HTMLInputElement>('#directory-favorites')!;
+const results=document.querySelector<HTMLElement>('#directory-results')!;
+const message=document.querySelector<HTMLElement>('#directory-message')!;
+const key='thiepn.directory.v1';
+let saved:Resource[]=[];let favorites:string[]=[];
+try {const state=JSON.parse(localStorage.getItem(key)||'{}'); if(Array.isArray(state.saved)) saved=state.saved.filter((r:Resource)=>r&&typeof r.name==='string'&&typeof r.url==='string'&&safeUrl(r.url)===r.url&&typeof r.aliases==='string'&&typeof r.description==='string'&&r.category==='Personal');if(Array.isArray(state.favorites)) favorites=state.favorites.filter((s:unknown)=>typeof s==='string');}catch{message.textContent='Saved data could not be loaded.';}
+function persist(){try{localStorage.setItem(key,JSON.stringify({saved,favorites}));return true;}catch{message.textContent='Storage unavailable. Changes are temporary.';return false;}}
+function render(){const unique=[...new Map([...saved,...resources].map(r=>[safeUrl(r.url),r])).values()];const visible=searchResources(unique,query.value).filter(r=>(!category.value||r.category===category.value)&&(!only.checked||favorites.includes(safeUrl(r.url)!)));results.replaceChildren();document.querySelector('#directory-count')!.textContent=visible.length+' websites';
+for(const r of visible){const id=safeUrl(r.url);if(!id)continue;const row=document.createElement('article');const heading=document.createElement('h2');const link=document.createElement('a');link.href=id;link.target='_blank';link.rel='noopener noreferrer';link.textContent=r.name;heading.append(link);const desc=document.createElement('p');desc.textContent=r.description;const meta=document.createElement('small');meta.textContent=r.category+' · '+new URL(id).hostname;const star=document.createElement('button');star.type='button';star.textContent=favorites.includes(id)?'★ Saved':'☆ Favorite';star.setAttribute('aria-pressed',String(favorites.includes(id)));star.onclick=()=>{favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];persist();render();};row.append(heading,desc,meta,star);if(r.category==='Personal'){const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{saved=saved.filter(x=>x.url!==id);favorites=favorites.filter(x=>x!==id);persist();render();};row.append(remove);}results.append(row);}
+if(!visible.length)results.textContent='No matching websites. Try another task or save a new URL.';}
+query.addEventListener('input',render);category.addEventListener('change',render);only.addEventListener('change',render);
+document.querySelector<HTMLFormElement>('#directory-add')!.addEventListener('submit',e=>{e.preventDefault();const url=document.querySelector<HTMLInputElement>('#directory-url')!;const title=document.querySelector<HTMLInputElement>('#directory-title')!;const id=safeUrl(url.value);if(!id){message.textContent='Enter a valid HTTP or HTTPS website.';return;}if([...saved,...resources].some(r=>safeUrl(r.url)===id)){message.textContent='Website already in your directory.';return;}saved.push({name:title.value.trim()||new URL(id).hostname,url:id,category:'Personal',description:'Personally saved website',aliases:''});if(persist())message.textContent='Website saved.';url.value='';title.value='';query.value='';category.value='Personal';only.checked=false;render();});render();
+</script>
+<style>
+.directory{max-width:1000px;margin:auto;padding:1.5rem 1rem 5rem}.directory label{display:block;margin:.5rem 0}.directory input:not([type=checkbox]),.directory select,.directory button{font:inherit;padding:.65rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit}.directory input[type=search]{width:100%}.filters,.add{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}.add input{flex:1;min-width:0}.directory form{margin:1rem 0}.directory :global(article){border:1px solid #8885;border-radius:12px;padding:1rem;min-width:0;overflow-wrap:anywhere}.directory :global(h2){font-size:1.1rem;margin:0}.directory :global(article button){margin:.75rem .5rem 0 0}.directory :global(#directory-results){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.directory :global(article p){margin:.5rem 0}
+</style>
