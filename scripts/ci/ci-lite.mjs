@@ -52,8 +52,8 @@ export function select(paths,files,policy=loadPolicy()){
   }
   if(full)return {mode:'full',files:stable(files),domains:[...domains],reasons};
   if(!selected.size){requireSpec('hub-continuity');requireSpec('hub-release');}
-  // Shell/account paths require the complete suite, not a narrow historical approximation.
-  if(domains.has('shell')||domains.has('account'))return {mode:'full',files:stable(files),domains:[...domains],reasons};
+  // Shell changes require the complete suite. Office changes include Account-dependent tests.
+  if(domains.has('shell'))return {mode:'full',files:stable(files),domains:[...domains],reasons};
   return {mode:'targeted',files:stable(selected),domains:[...domains],reasons};
 }
 export function expectedCases(current,previous,approvedSkips){
