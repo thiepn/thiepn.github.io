@@ -331,5 +331,5 @@ export const resources: Resource[] = [
   }
 ];
 export function safeUrl(raw:string):string|null {try {const s=raw.trim(); if(!s||/\s/.test(s)) return null; const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(s)?s:'https://'+s); return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&u.hostname.includes('.')?u.href:null;}catch{return null;}}
-const norm=(s:string)=>s.normalize('NFKD').replace(/\\p{M}/gu,'').toLowerCase().trim();
-export function searchResources(items:Resource[],query:string):Resource[]{const q=norm(query);if(!q)return items;const words=q.split(/\\s+/);return items.map(r=>{const n=norm(r.name), hay=norm([r.name,r.url,r.description,r.aliases,r.category].join(' '));return {r,score:n===q?100:n.includes(q)?80:hay.includes(q)?60:words.every(w=>hay.includes(w))?40:0};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.r);}
+const norm=(s:string)=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
+export function searchResources(items:Resource[],query:string):Resource[]{const q=norm(query);if(!q)return items;const words=q.split(/\s+/);return items.map(r=>{const n=norm(r.name), hay=norm([r.name,r.url,r.description,r.aliases,r.category].join(' '));return {r,score:n===q?100:n.includes(q)?80:hay.includes(q)?60:words.every(w=>hay.includes(w))?40:0};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.r);}
