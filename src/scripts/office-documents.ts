@@ -714,8 +714,10 @@ if(root && shell){
         repair.textContent=problem.kind==='missing-footnote'?
           'Define missing [^'+problem.id+'] using footnote text above':
           'Retarget broken heading link using selected heading above';
+        repair.disabled=!store||!active||!allowed()||blocked||(busy&&!savingDraft);
         repair.addEventListener('click',()=>{
-          if(!active||!allowed()||body.disabled||busy||blocked)return;
+          // Like inline formatting, repair edits the live draft, not the in-flight CAS snapshot.
+          if(!store||!active||!allowed()||body.disabled||blocked||(busy&&!savingDraft))return;
           const current=analyzeOfficeReferences(body.value).problems.find(item=>
             item.offset===problem.offset&&item.kind===problem.kind&&item.id===problem.id);
           if(!current){message('Reference has changed. Review the current source.');return;}
@@ -980,8 +982,10 @@ if(root && shell){
     citationEditCancel.disabled=!editing||!citationEditDraft;
     const hasRealHeadings=editing&&officeHeadingReferences(body.value).length>0;
     tocReviewButton.disabled=!hasRealHeadings||dirty;
-    referenceTarget.disabled=!hasRealHeadings;
+    referenceTarget.disabled=!textEditing||officeHeadingReferences(body.value).length===0;
     referenceInsert.disabled=!hasRealHeadings||!referenceTarget.value;
+    for(const repair of referenceProblems.querySelectorAll<HTMLButtonElement>('[data-office-repair]'))
+      repair.disabled=!textEditing;
     tocConfirm.disabled=!editing||dirty||!contentsPlan||contentsPlan.scope!==store?.scope||
       contentsPlan.id!==active?.id||contentsPlan.revision!==active?.revision||
       contentsPlan.body!==body.value||contentsPlan.title!==title.value;
