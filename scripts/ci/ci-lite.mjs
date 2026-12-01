@@ -29,6 +29,9 @@ export function select(paths,files,policy=loadPolicy()){
   };
   // Only narrowly reviewed paths receive targeted scope; everything else expands.
   for(const p of paths){
+    if(/^(?:supabase\/|vendor\/|\.github\/|scripts\/ci\/)|(?:^|[\/._-])(?:auth|authorization|credential|credentials|token|tokens|security|migration|migrations|permissions|encryption|crypto|session|sync)(?:[\/._-]|$)/i.test(p)){
+      full=true;reasons.push([p,'security or platform-sensitive: full regression']);continue;
+    }
     if(p==='src/lib/directory.ts'||p.startsWith('src/pages/directory/')||p==='tests/unit/directory.test.ts'||p===spec('directory')){
       requireSpec('directory');reasons.push([p,'directory']);continue;
     }
