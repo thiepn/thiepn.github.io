@@ -68,3 +68,26 @@ jobs:
             .cache/hub-release-qualification.json
           retention-days: 7
           include-hidden-files: true
+
+  public-contracts:
+    name: Public contracts (private NOT_EXECUTED)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/ci/public-contracts-current.mjs "$RUNNER_TEMP/public-contracts"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-public-contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/public-contracts/
+          if-no-files-found: warn
+          retention-days: 7

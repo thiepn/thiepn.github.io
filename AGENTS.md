@@ -26,3 +26,13 @@ Do not remove substantive educational lessons, domain explanations, real records
 - Review affected desktop and mobile views, and adjust tests only for intentional copy changes.
 
 **Acceptance:** Any new visible text has an identifiable user-facing function; no ornamental UI commentary is introduced.
+
+## Risk-based engineering and verification
+- Complete the requested functionality before expanding scope. Prefer a single consolidated change; reuse existing dependencies and infrastructure.
+- Use Development CI for PRs: current build, source and type checks, full unit tests, affected browser tests and conservative escalation for shared/unknown/security-sensitive changes.
+- Review actual affected desktop/mobile interfaces for material UI changes. Capture relevant states, not decorative screenshots or repetitive acceptance rounds.
+- Repair confirmed defects. Do not retry expensive suites without a specific diagnostic reason, or introduce test inventories, extra phases or infrastructure merely to qualify a small feature.
+- Keep existing data, security, accessibility, permissions, test coverage and production contracts intact. New tests are expected to pass automatically; removals, new skips and expected failures require explicit coverage review.
+- Report feature verification, repository-wide checks and production authorization separately. Unrelated failures must remain visible and cannot be called a clean release.
+- Full main Quality and exact-SHA owner-controlled deployment remain authoritative. No merge, deployment, paid infrastructure, repository-setting changes or destructive action without explicit authorization.
+- Stop once requested work and applicable checks are complete; if a check cannot be completed, state exactly what remains.
