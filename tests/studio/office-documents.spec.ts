@@ -1625,6 +1625,56 @@ test('O19 repairs missing source citations and broken headings with original CAS
 });
 
 
+test('O19 repairs a broken heading while a previous draft autosave is outstanding',async({page})=>{
+ await page.goto('/home/documents/');
+ await expect(page.locator('[data-office-new]')).toBeEnabled();
+ await page.locator('[data-office-new]').click();
+ const body=page.locator('[data-office-body]');
+ const target=page.locator('[data-office-reference-heading]');
+ const repair=page.locator('[data-office-reference-problems] [data-office-repair="broken-heading"]');
+ await body.fill('# Research\nClaim[^missing] and [prior](#office-ref-gone)\n## Actual heading');
+ await expect(page.locator('[data-office-status]')).toContainText('Saved locally');
+ // Use the same deterministic in-flight IndexedDB notification fixture as the
+ // inline-formatting regression. Hold only the next successful Office write.
+ await page.evaluate(()=>{
+  const original=IDBDatabase.prototype.transaction;
+  const descriptor=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete')!;
+  let delayed=false;
+  IDBDatabase.prototype.transaction=function(...args:Parameters<IDBDatabase['transaction']>){
+   const tx=original.apply(this,args);
+   if(this.name==='thiepn-hub-office-v1'&&args[1]==='readwrite'&&!delayed){
+    delayed=true;
+    Object.defineProperty(tx,'oncomplete',{configurable:true,set(handler:((event:Event)=>void)|null){
+     descriptor.set!.call(tx,handler&&function(event:Event){
+      (window as any).__finishOfficeReferenceSave=()=>handler.call(tx,event);
+     });
+    }});
+   }
+   return tx;
+  };
+ });
+ await page.locator('[data-office-footnote-text]').fill('Original citation detail 한국어');
+ await page.locator('[data-office-reference-problems] [data-office-repair="missing-footnote"]').click();
+ try{
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__finishOfficeReferenceSave)).toBe('function');
+  await expect(body).toBeEnabled();
+  await expect(target).toBeEnabled();
+  await target.selectOption('office-ref-actual-heading');
+  await expect(repair).toBeEnabled();
+  await repair.click();
+  await expect(body).toHaveValue(/\[prior\]\(#office-ref-actual-heading\)/);
+  await expect(page.locator('[data-office-reference-summary]')).toContainText('0 issues');
+ }finally{
+  await page.evaluate(()=>{(window as any).__finishOfficeReferenceSave?.();});
+ }
+ await expect(page.locator('[data-office-status]')).toContainText('Saved locally');
+ await page.reload();
+ await expect(body).toHaveValue(/\[prior\]\(#office-ref-actual-heading\)/);
+ await expect(body).toHaveValue(/\[\^missing\]: Original citation detail 한국어/);
+ await expect(page.locator('[data-office-reference-summary]')).toContainText('0 issues');
+});
+
+
 test('O20 navigates original footnote citations, reuses evidence and renames IDs after reload',async({page})=>{
  await page.goto('/home/documents/');
  await expect(page.locator('[data-office-new]')).toBeEnabled();
