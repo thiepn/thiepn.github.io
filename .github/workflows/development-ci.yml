@@ -1,0 +1,73 @@
+name: Development CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Full ancestor SHA for development verification
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: development-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  development:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Current CI and security contracts
+        run: |
+          node --test tests/ci/*.test.mjs
+          node --test tests/hub-owner-release-gate.test.mjs tests/generated-review-boundary.test.mjs tests/release-project-availability.test.mjs tests/hub-account-ci-boundaries.test.mjs
+          npm run release:source
+          node scripts/validate-product-registry-v2.mjs
+          node scripts/validate-folio-p9.mjs
+          node scripts/validate-family-p10.mjs
+          node scripts/validate-runtime-p11.mjs
+      - name: Source, type, unit and build checks
+        run: |
+          npm run generated:check
+          npm run validate
+          npm run typecheck
+          npm test
+          npm run build
+          npm run perf:budget
+      - name: Browser prerequisites
+        run: |
+          npm install --prefix /tmp/audit-tools axe-core@4.13.0
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Discover and execute affected browsers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
+          TESTED_SHA: ${{ github.sha }}
+        run: node scripts/ci/ci-lite.mjs "$BASE_SHA" "$TESTED_SHA" "$RUNNER_TEMP/ci-lite"
+      - name: Preserve full release-related development checks
+        run: |
+          npm run hub:qualify
+          npm run test:hub-release
+          npm run test:hub-smoke
+          npm run perf:scale
+          npm run test:hub-scale
+          npm run test:automation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: development-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ci-lite/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn
