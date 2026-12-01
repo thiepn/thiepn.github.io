@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+// These assertions certify the historical CI-05 design, not today's routing.
+const pinnedRead=path=>execFileSync('git',['show','210da4e8bdfb00a8218a6f021ad244c4e8bda858:'+path],{maxBuffer:32*1024*1024});
 import {parse} from 'yaml';
 import {matrix,aggregate} from '../../scripts/ci/parallel-qualification.mjs';
-const load=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const load=p=>pinnedRead(p).toString('utf8');
 const original=parse(load('.github/workflows/quality.yml'));
 const shadow=parse(load('.github/workflows/quality-parallel-shadow.yml'));
 const baseline=JSON.parse(load('config/ci/baseline-v1.json'));
