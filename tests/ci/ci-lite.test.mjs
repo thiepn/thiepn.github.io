@@ -80,3 +80,14 @@ test('Library paired checks keep immutable owner and main coverage but do not ma
   assert(!lib.on.pull_request.paths.includes('src/pages/search/**'));
   assert(lib.jobs['staged-paired'].steps.some(s=>s.with?.repository==='thiepn/library'&&/^[a-f0-9]{40}$/.test(s.with.ref)));
 });
+
+test('sensitive files inside an otherwise targeted domain cannot take the shortcut',()=>{
+  for(const path of ['src/lib/office/auth.ts','src/lib/office/session-store.ts','src/lib/office/migrations/v2.ts','src/lib/office/token-storage.ts'])assert.equal(select([path],files,policy).mode,'full',path);
+});
+test('main Quality incorporates the public Node 24 runtime and retains explicit private nonexecution',()=>{
+  const main=parse(read('.github/workflows/quality.yml'));
+  assert.equal(main.jobs['public-contracts'].steps[1].with['node-version'],'24');
+  assert(main.jobs['public-contracts'].steps.some(s=>s.run?.includes('public-contracts-current.mjs')));
+  assert.equal(main.jobs['public-contracts'].if,undefined);
+  assert.match(main.jobs['public-contracts'].name,/NOT_EXECUTED/);
+});
