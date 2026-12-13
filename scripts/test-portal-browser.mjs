@@ -15,6 +15,14 @@ try {
     await page.locator('#hub-main').waitFor();
     await page.waitForFunction(()=>navigator.serviceWorker.controller !== null);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    if(width===390) {
+      await page.getByRole('button',{name:'Search web, @bangs, calc, apps...'}).click();
+      const search=page.getByRole('dialog').locator('input').first();
+      await search.fill('Notes');
+      await page.getByRole('dialog').getByText('Notes',{exact:true}).first().waitFor();
+      await search.press('Escape');
+      await page.getByRole('dialog').waitFor({state:'hidden'});
+    }
     if(width===1280){
       const input=page.locator('#hub-main input:visible').first();
       await input.fill('Notes');

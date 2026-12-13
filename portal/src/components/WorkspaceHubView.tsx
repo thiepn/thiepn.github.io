@@ -283,9 +283,12 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
     setWsTaskTitle('');
   };
 
-  const handleExportCurrentWorkspace = () => {
+  const handleExportCurrentWorkspace = async () => {
     if (!currentWorkspace) return;
-    const json = exportWorkspaceJson(currentWorkspace.id);
+    const json = await exportWorkspaceJson(currentWorkspace.id).catch(()=>{
+      setWsImportError(dict.common.offlineBanner);
+      return null;
+    });
     if (!json) return;
     const slug = currentWorkspace.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
     const blob = new Blob([json], { type: 'application/json' });
@@ -301,8 +304,9 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      const res = importWorkspaceJson(String(reader.result || ''));
+    reader.onload = async () => {
+      const res = await importWorkspaceJson(String(reader.result || '')).catch(()=>null);
+      if (!res) { setWsImportError(dict.common.offlineBanner); return; }
       if (res.ok && res.workspaceId) {
         setWsImportError('');
         navigate(`/workspaces/${res.workspaceId}`);

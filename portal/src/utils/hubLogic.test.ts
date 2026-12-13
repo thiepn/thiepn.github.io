@@ -1,3 +1,5 @@
+import {exportSingleWorkspaceBundle,mergeImportedWorkspaceBundle,parseWorkspaceBundle} from './workspaceBundle';
+import {loadLocale} from '../i18n/load';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -21,10 +23,7 @@ import {
   computeContextualRecommendations,
   computeNextRecurrenceDate,
   computeResurfaceItems,
-  exportSingleWorkspaceBundle,
   hasReturningUserData,
-  mergeImportedWorkspaceBundle,
-  parseWorkspaceBundle,
 } from './intelligence';
 import { isHighConfidenceLocalMatch, scoreFuzzyMatch, searchHub } from './search';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -1678,3 +1677,5 @@ test('Every list crosses former export caps intact or the entire code is refused
   assert.deepEqual([merged.externalSites.length,merged.customBoards.length,merged.customFeeds.length,merged.readLater.length,merged.mutedNewsKeywords.length],[121,41,31,51,51]);
   assert.throws(()=>encodeTransferCode({...p,mutedNewsKeywords:['한'.repeat(30000)]}),/64 KB/);
 });
+
+await Promise.all([loadLocale('en'),loadLocale('de'),loadLocale('ko')]);

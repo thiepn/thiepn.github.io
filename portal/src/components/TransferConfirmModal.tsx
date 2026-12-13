@@ -1,3 +1,4 @@
+import {applyTransferPayload} from '../utils/transfer';
 import { ArrowRightLeft, CheckCircle2, X } from 'lucide-react';
 import { useRef } from 'react';
 import { useHub } from '../context/HubContext';
@@ -33,7 +34,7 @@ export function TransferConfirmModal() {
 
   const handleApply = (mode: 'merge' | 'replace') => {
     if (mode === 'replace' && !window.confirm(ct.transfer.confirmSubtitle)) return;
-    applyDeviceTransfer(pendingTransfer, mode);
+    applyDeviceTransfer(pendingTransfer, mode, applyTransferPayload);
     setPendingTransfer(null);
   };
 

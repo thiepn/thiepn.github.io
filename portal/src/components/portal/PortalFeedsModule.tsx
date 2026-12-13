@@ -26,7 +26,7 @@ import {
   type LiveFeedArticle,
 } from '../../utils/liveFeeds';
 import { getFaviconUrl } from '../../utils/presets';
-import { buildMyBriefArticles } from '../../utils/transfer';
+import { buildMyBriefArticles } from '../../utils/brief';
 
 interface FeedState {
   items: LiveFeedArticle[];

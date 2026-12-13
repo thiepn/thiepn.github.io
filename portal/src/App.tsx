@@ -23,7 +23,7 @@ const WorkbenchView = lazy(() => import('./components/WorkbenchView').then(modul
 import { HubProvider, useHub } from './context/HubContext';
 import { CONVERGENCE_TRANSLATIONS } from './i18n/convergenceTranslations';
 import { parseStartPageParams } from './utils/rssProxyGuard';
-import { decodeAndValidateTransferCode } from './utils/transfer';
+
 
 function isEditableElement(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -102,10 +102,12 @@ function HubShell() {
   // 2. Handle #transfer=... local-only portable device transfer links (strict validation + explicit confirmation)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const processTransferHash = () => {
+    const processTransferHash = async () => {
       const hash = window.location.hash;
       if (!hash || !hash.includes('transfer=')) return;
-      const result = decodeAndValidateTransferCode(hash);
+      const transfer = await import('./utils/transfer').catch(()=>null);
+      if (!transfer || location.hash !== hash) return;
+      const result = transfer.decodeAndValidateTransferCode(hash);
       try {
         window.history.replaceState(
           null,

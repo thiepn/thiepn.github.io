@@ -14,10 +14,7 @@ import type {
 } from '../../types/hub';
 import { clearDocumentDraft } from '../../utils/drafts';
 import {
-  exportSingleWorkspaceBundle,
   getTodayIsoDate,
-  mergeImportedWorkspaceBundle,
-  parseWorkspaceBundle,
 } from '../../utils/intelligence';
 import {
   addWorkspaceLink,
@@ -250,7 +247,8 @@ export function useWorkspaceDomain({
   );
 
   const exportWorkspaceJson = useCallback(
-    (workspaceId: string) => {
+    async (workspaceId: string) => {
+      const {exportSingleWorkspaceBundle} = await import('../../utils/workspaceBundle');
       const bundle = exportSingleWorkspaceBundle(state, workspaceId);
       return bundle ? JSON.stringify(bundle, null, 2) : null;
     },
@@ -258,7 +256,8 @@ export function useWorkspaceDomain({
   );
 
   const importWorkspaceJson = useCallback(
-    (raw: string): { ok: boolean; error?: string; workspaceId?: string } => {
+    async (raw: string): Promise<{ ok: boolean; error?: string; workspaceId?: string }> => {
+      const {parseWorkspaceBundle,mergeImportedWorkspaceBundle} = await import('../../utils/workspaceBundle');
       const parsed = parseWorkspaceBundle(raw);
       if (!parsed.ok) {
         return { ok: false, error: parsed.error };

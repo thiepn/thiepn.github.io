@@ -1,3 +1,4 @@
+import {loadLocale} from '../i18n/load';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BUILT_IN_FLOWS, getAppById } from '../data/registry';
 import { CONVERGENCE_TRANSLATIONS } from '../i18n/convergenceTranslations';
@@ -165,7 +166,17 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [activeFlowRunner, setActiveFlowRunner] = useState<ActiveFlowRunnerState | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
 
-  const locale = state.preferences.locale;
+  const requested = state.preferences.locale;
+  const [loaded,setLoaded] = useState<Locale>(()=>TRANSLATIONS[requested] ? requested : Object.keys(TRANSLATIONS)[0] as Locale);
+  const locale = TRANSLATIONS[requested] ? requested : loaded;
+  useEffect(()=>{
+    let active = true;
+    if (!TRANSLATIONS[requested]) {
+      void loadLocale(requested).then(()=>{if(active)setLoaded(requested);})
+        .catch(()=>{if(active) setStorageWarning('Language unavailable offline.');});
+    }
+    return ()=>{active=false;};
+  },[requested]);
   const dict = TRANSLATIONS[locale];
 
   const showToast = useCallback((message: string, onUndo?: () => void) => {
@@ -326,7 +337,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setHasSyncConflict(true);
     } else {
       setStorageWarning(
-        CONVERGENCE_TRANSLATIONS[state.preferences.locale].transfer.storageQuotaError
+        CONVERGENCE_TRANSLATIONS[locale].transfer.storageQuotaError
       );
     }
   }, [state]);
@@ -347,7 +358,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setState(parsed.state);
       setToast({
         id: `toast_sync_${Date.now()}`,
-        message: TRANSLATIONS[parsed.state.preferences.locale].toasts.syncedFromOtherTab,
+        message: (TRANSLATIONS[parsed.state.preferences.locale] ?? dict).toasts.syncedFromOtherTab,
       });
     };
     window.addEventListener('storage', onStorage);
@@ -366,7 +377,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     setState(pending.state);
     setToast({
       id: `toast_sync_${Date.now()}`,
-      message: TRANSLATIONS[pending.state.preferences.locale].toasts.syncedFromOtherTab,
+      message: (TRANSLATIONS[pending.state.preferences.locale] ?? dict).toasts.syncedFromOtherTab,
     });
   }, []);
 
@@ -390,7 +401,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    root.lang = state.preferences.locale;
+    root.lang = locale;
 
     const applyTheme = (mode: ThemeMode) => {
       const prefersDark =
@@ -413,7 +424,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   }, [
     state.preferences.theme,
     state.preferences.reducedMotion,
-    state.preferences.locale,
+    locale,
     portalDomain.portalPrefs.atmosphere,
   ]);
 

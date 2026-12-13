@@ -1,3 +1,4 @@
+import {startupGraph} from './startup-graph.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -74,11 +75,19 @@ function pageBudget(relativeHtml) {
   if (!fs.existsSync(htmlFile)) return null;
   const html = fs.readFileSync(htmlFile);
   const text = html.toString();
-  const scriptRefs = [...text.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map((match) => match[1]);
   const styleRefs = [...text.matchAll(/<link[^>]+rel=["']stylesheet["'][^>]+href=["']([^"']+)["']/g), ...text.matchAll(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']stylesheet["']/g)].map((match) => match[1]);
-  const scripts = [...new Set(scriptRefs.map((ref) => resolveAsset(htmlFile, ref)).filter(Boolean))];
   const styles = [...new Set(styleRefs.map((ref) => resolveAsset(htmlFile, ref)).filter(Boolean))];
-  const jsGzip = scripts.reduce((sum, file) => sum + gzipSize(fs.readFileSync(file)), 0);
+  let variants = [[]];
+  if(relativeHtml === 'index.html') {
+    const names = fs.readdirSync(path.join(dist,'portal-assets'));
+    variants = ['en','de','ko'].map(locale=>{
+      const matches = names.filter(file=>file.startsWith(locale+'-') && file.endsWith('.js'));
+      if(matches.length!==1) fail('Missing or ambiguous locale chunk: '+locale);
+      return ['/portal-assets/'+matches[0]];
+    });
+  }
+  const jsGzip = Math.max(...variants.map(extra=>startupGraph(text,relativeHtml,
+    file=>fs.readFileSync(path.join(dist,file)),extra).bytes));
   const cssGzip = styles.reduce((sum, file) => sum + gzipSize(fs.readFileSync(file)), 0);
   const usefulGzip = gzipSize(html) + jsGzip + cssGzip;
 

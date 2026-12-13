@@ -18,7 +18,7 @@ import type {
   PortalStarterPresetId,
   SavedArticleItem,
 } from '../../types/hub';
-import { applyTransferPayload, type PortableTransferPayload } from '../../utils/transfer';
+import type { applyTransferPayload, PortableTransferPayload } from '../../utils/transfer';
 import { getStarterSitesForPreset, STARTER_PRESETS } from '../../utils/presets';
 import {
   createExternalSiteRecord,
@@ -918,9 +918,9 @@ export function usePortalDomain({
   );
 
   const applyDeviceTransfer = useCallback(
-    (payload: PortableTransferPayload, mode: 'merge' | 'replace') => {
+    (payload: PortableTransferPayload, mode: 'merge' | 'replace', compose: typeof applyTransferPayload) => {
       try {
-        setState(applyTransferPayload(state, payload, mode));
+        setState(compose(state, payload, mode));
       } catch {
         showToast(CONVERGENCE_TRANSLATIONS[locale].transfer.invalidCodeError);
         return;
