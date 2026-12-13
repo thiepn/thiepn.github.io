@@ -18,7 +18,8 @@
     "test:e2e": "playwright test -c playwright.studio.config.ts",
     "test:a11y": "playwright test -c playwright.studio.config.ts -g accessibility",
     "audit:phase0": "npm run validate && npm run typecheck && npm run test && npm run build",
-    "prebuild": "npm run catalogue:refresh && node scripts/prepare-showcase.mjs",
+    "portal:build": "npm --prefix portal ci --no-audit --no-fund && npm --prefix portal run lint && npm --prefix portal test && npm --prefix portal run build",
+    "prebuild": "npm run portal:build && npm run catalogue:refresh && node scripts/prepare-showcase.mjs",
     "catalogue:validate": "node scripts/validate-catalogue.mjs",
     "catalogue:generate": "node scripts/generate-catalogue-stats.mjs",
     "audit:phase1": "npm run validate && npm run catalogue:generate && npm run typecheck && npm run test && npm run build",
@@ -91,7 +92,7 @@
     "test:hub-library": "playwright test -c playwright.hub-library.config.ts",
     "products:validate": "node scripts/validate-product-registry-v2.mjs",
     "test:workspace": "playwright test --config=playwright.workspace.config.ts",
-    "postbuild": "node --experimental-strip-types scripts/generate-workspace-sw.mjs",
+    "postbuild": "node scripts/install-portal.mjs && node --experimental-strip-types scripts/generate-workspace-sw.mjs",
     "launches:validate": "node scripts/validate-launch-manifest.mjs"
   },
   "dependencies": {

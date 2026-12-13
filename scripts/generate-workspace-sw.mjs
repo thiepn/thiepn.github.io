@@ -8,6 +8,7 @@ import { HUB_WORKSPACE_ROUTES } from '../src/lib/hub-release-policy.ts';
 // records stay in scoped IndexedDB; auth, connections and APIs are never cached.
 const assets = new Set([...HUB_WORKSPACE_ROUTES, '/favicon.svg']);
 for (const name of await fs.readdir('dist/_astro')) if (/\.(js|css|woff2?)$/.test(name)) assets.add('/_astro/' + name);
+for (const name of await fs.readdir('dist/portal-assets')) assets.add('/portal-assets/' + name);
 const digest = crypto.createHash('sha256');
 for (const url of [...assets].sort()) digest.update(await fs.readFile(path.join('dist', url.endsWith('/') ? url + 'index.html' : url)));
 const cache = 'thiepn-workspace-' + digest.digest('hex').slice(0, 20);
@@ -26,7 +27,7 @@ self.addEventListener('fetch',event=>{
  if((request.mode==='navigate'||request.headers.get('X-Hub-Navigation')==='1')&&PAGES.has(url.pathname)){
   event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(url.pathname,copy)));}return response;}).catch(()=>caches.open(CACHE).then(cache=>cache.match(url.pathname)).then(hit=>hit||Response.error())));return;
  }
- if(url.pathname.startsWith('/_astro/')||url.pathname==='/favicon.svg')event.respondWith(caches.open(CACHE).then(cache=>cache.match(request)).then(hit=>hit||fetch(request).then(response=>{if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}return response;})));
+ if(url.pathname.startsWith('/portal-assets/')||url.pathname.startsWith('/_astro/')||url.pathname==='/favicon.svg')event.respondWith(caches.open(CACHE).then(cache=>cache.match(request)).then(hit=>hit||fetch(request).then(response=>{if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}return response;})));
 });
 `;
 await fs.writeFile('dist/workspace-sw.js', source.trim() + '\n');

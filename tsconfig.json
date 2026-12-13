@@ -5,7 +5,7 @@
     "**/*"
   ],
   "exclude": [
-    "dist",
+    "dist", "portal",
     ".cache",
     "test-results",
     "playwright-report"

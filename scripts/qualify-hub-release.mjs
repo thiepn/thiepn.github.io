@@ -60,7 +60,9 @@ for (const route of HUB_RELEASE_ROUTES) {
   for (const match of html.matchAll(/(?:src|href)="(\/_astro\/[^"?#]+)"/g)) files.add(match[1].slice(1));
 }
 const root = (await read('index.html')).toString();
-assert(root.includes('data-workspace') && !root.includes('data-hub-item'), 'Root must host the adaptive workspace');
+assert(root.includes('id="root"') && root.includes('href="/home/"') && /src="\/portal-assets\/[^"]+\.js"/.test(root), 'Portal or workspace entry missing');
+for (const name of await fs.readdir(path.join(dist,'portal-assets'))) files.add('portal-assets/'+name);
+for (const name of ['workspace-sw.js','opensearch.xml','boards/index.html','today/index.html','portal/apps/index.html']) files.add(name);
 assert(!root.includes('data-library-pilot'), 'Pinned reading bridge must stay on its trusted /home/ host');
 assert(root.includes('href="/apps/"'), 'Root must link to the Apps catalogue');
 const home = (await read('home/index.html')).toString();
@@ -76,7 +78,7 @@ if (['device-reading-pilot','account-sync'].includes(status.profile)) {
 }
 assert(home.includes('data-workspace'), 'Adaptive workspace shell is missing');
 assert(!home.includes('data-hub-item'), 'Home must not render the entire Apps catalogue');
-for (const shell of [root, home]) {
+for (const shell of [home]) {
 const embeddedApps = shell.match(/<script[^>]*data-workspace-apps[^>]*>([\s\S]*?)<\/script>/);
 assert(embeddedApps, 'Workspace app registry is missing');
 const workspaceApps = JSON.parse(embeddedApps[1]);

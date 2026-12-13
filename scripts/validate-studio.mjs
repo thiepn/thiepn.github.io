@@ -26,7 +26,8 @@ for (const file of ['src/pages/index.astro', 'src/pages/work/index.astro', 'src/
 }
 
 const root = fs.readFileSync('src/pages/index.astro', 'utf8');
-assert(root.includes('<WorkspaceShell'), 'Homepage must render the adaptive workspace');
+assert(root.includes('portal/dist/index.html') && fs.readFileSync('portal/src/App.tsx','utf8').includes('<GatewayView'), 'Homepage must render the launcher');
+assert(fs.readFileSync('src/pages/home/index.astro','utf8').includes('<WorkspaceShell'), 'Home must retain the adaptive workspace');
 const homepage = fs.readFileSync('src/pages/apps/index.astro', 'utf8');
 assert(homepage.includes('getHubProjects'), 'Apps page must resolve the canonical Hub registry');
 assert(homepage.includes('<WorkspaceShell'), 'Apps must use the same shell as Home');

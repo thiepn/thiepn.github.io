@@ -765,7 +765,7 @@ async function setup(root: HTMLElement) {
                   || ({high:0,medium:1,low:2,none:3}[a.priority] - {high:0,medium:1,low:2,none:3}[b.priority])
                   || a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
             return `<section class="ws-task-center" aria-label="Task views">
-              <nav class="ws-unified-task-links" aria-label="Related Hub workflows"><a href="/">Today</a><a href="/?mode=focus">Focus</a><a href="/home/calendar/?mode=week">Week plan</a></nav>
+              <nav class="ws-unified-task-links" aria-label="Related Hub workflows"><a href="/home/">Today</a><a href="/home/?mode=focus">Focus</a><a href="/home/calendar/?mode=week">Week plan</a></nav>
               <div class="ws-task-filter-list" role="group" aria-label="Task views">
                 ${TASK_FILTERS.map(f => `<button type="button" class="ws-task-filter-button ${taskFilter === f ? 'active' : ''}" aria-pressed="${taskFilter===f}" data-action="task-filter-set" data-id="${f}">${f==='today'?'Today + overdue':f==='inbox'?'Inbox':f==='upcoming'?'Upcoming':f==='completed'?'Completed':'All'} <strong>${f==='all'?state!.tasks.length:counts[f]}</strong></button>`).join('')}
               </div>
@@ -911,7 +911,7 @@ async function setup(root: HTMLElement) {
         root.querySelectorAll<HTMLElement>('[data-action=delete-task]').forEach(b => b.setAttribute('aria-label', 'Task actions'));
         root.querySelectorAll<HTMLElement>('[data-action=edit-event]').forEach(b => b.setAttribute('aria-label', 'Edit event'));
         if (recoveryDraft && !editing) {
-            const resume = view === 'home' ? button('resume-draft', 'Resume edit') : '<a class="ws-button" href="/">Open Home</a>';
+            const resume = view === 'home' ? button('resume-draft', 'Resume edit') : '<a class="ws-button" href="/home/">Open Home</a>';
             notice(view === 'home' ? 'An interrupted layout edit is available.' : 'An interrupted layout edit is available on Home.', resume + button('discard-draft', 'Discard edit'));
         }
         if (!dirty)
@@ -935,7 +935,7 @@ async function setup(root: HTMLElement) {
     }
     async function switchWorkspace(id: string) {
         await mutate(s => s.active = id, '', false);
-        if (view === 'apps') await navigateWorkspace(new URL('/', location.href));
+        if (view === 'apps') await navigateWorkspace(new URL('/home/', location.href));
     }
     const more = $<HTMLDialogElement>('[data-more-dialog]');
     const moreTrigger = $('[data-more-trigger]');
@@ -943,7 +943,7 @@ async function setup(root: HTMLElement) {
     $('[data-more-close]').addEventListener('click', () => more.close());
     let moreNavigation = false;
     more.addEventListener('close', () => { if (!moreNavigation) moreTrigger.focus(); moreNavigation = false; });
-    const routes: Record<string, string> = { '/': 'home', '/apps/': 'apps', '/home/tasks/': 'tasks', '/home/calendar/': 'calendar', '/home/trackers/': 'trackers', '/home/settings/': 'settings' };
+    const routes: Record<string, string> = { '/home/': 'home', '/apps/': 'apps', '/home/tasks/': 'tasks', '/home/calendar/': 'calendar', '/home/trackers/': 'trackers', '/home/settings/': 'settings' };
     const documents = new Map<string, Document>();
     let navigationTicket = 0;
     let committedUrl = location.pathname + location.search;
@@ -2519,7 +2519,7 @@ async function setup(root: HTMLElement) {
                 if (view==='home' && !privacyHeld && !state.preferences.hidden) {
                     root.querySelector<HTMLElement>('#ws-daily-focus')?.scrollIntoView({block:'start'});
                     root.querySelector<HTMLButtonElement>('[data-action=focus-quiet]')?.focus();
-                } else location.assign('/');
+                } else location.assign('/home/');
                 break;
             case 'review-return': {
                 if (!store || !storageReady || locked || privacyHeld || state.preferences.hidden) {

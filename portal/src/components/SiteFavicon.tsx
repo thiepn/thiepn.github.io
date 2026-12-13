@@ -1,0 +1,48 @@
+import { useState } from 'react';
+import { getFaviconUrl } from '../utils/presets';
+
+interface SiteFaviconProps {
+  url: string;
+  name: string;
+  badge?: string;
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps) {
+  const [failed, setFailed] = useState(false);
+  const faviconUrl = getFaviconUrl(url);
+
+  const initials = (badge?.trim() || name.trim().slice(0, 2)).toUpperCase();
+
+  const sizeClass =
+    size === 'sm'
+      ? 'w-6 h-6 text-[10px] rounded-md'
+      : size === 'lg'
+      ? 'w-10 h-10 text-xs rounded-xl'
+      : 'w-8 h-8 text-[11px] rounded-lg';
+
+  const imgSizeClass =
+    size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
+
+  return (
+    <span
+      className={`${sizeClass} inline-flex items-center justify-center shrink-0 border border-[#E2E6ED] dark:border-[#262F3D] bg-[#F7F9FC] dark:bg-[#1C2330] text-[#0F172A] dark:text-[#F1F5F9] font-mono font-semibold overflow-hidden select-none`}
+      aria-hidden="true"
+    >
+      {faviconUrl && !failed ? (
+        <img
+          src={faviconUrl}
+          alt=""
+          width={size === 'lg' ? 24 : size === 'sm' ? 16 : 20}
+          height={size === 'lg' ? 24 : size === 'sm' ? 16 : 20}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className={`${imgSizeClass} object-contain`}
+        />
+      ) : (
+        <span>{initials}</span>
+      )}
+    </span>
+  );
+}
