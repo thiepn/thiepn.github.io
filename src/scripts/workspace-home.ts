@@ -943,6 +943,13 @@ async function setup(root: HTMLElement) {
     $('[data-more-close]').addEventListener('click', () => more.close());
     let moreNavigation = false;
     more.addEventListener('close', () => { if (!moreNavigation) moreTrigger.focus(); moreNavigation = false; });
+    // Keep unsaved workspace drafts in the same document. Only the original
+    // /home/ document may mount the reading bridge, and only while on Home.
+    const readingShell = root.querySelector<HTMLElement>('[data-reading-shell]');
+    const readingLink = document.createElement('a');
+    readingLink.href = '/home/#reading';
+    readingLink.className = 'ws-button';
+    readingLink.textContent = 'Open reading connection';
     const routes: Record<string, string> = { '/home/': 'home', '/apps/': 'apps', '/home/tasks/': 'tasks', '/home/calendar/': 'calendar', '/home/trackers/': 'trackers', '/home/settings/': 'settings' };
     const documents = new Map<string, Document>();
     let navigationTicket = 0;
@@ -982,11 +989,17 @@ async function setup(root: HTMLElement) {
                 if (ticket !== navigationTicket || own !== epoch) return;
                 editing = null; layoutUndo = []; layoutRedo = [];
             }
+            account.close();
+            if (readingShell && next !== 'home' && readingShell.isConnected) {
+                window.dispatchEvent(new Event('hub:leave-reading-host'));
+                readingShell.replaceWith(readingLink);
+            }
             if (!pop) history.pushState(null, '', url.pathname + url.search);
+            if (readingShell && next === 'home' && readingLink.isConnected) readingLink.replaceWith(readingShell);
             view = next; root.dataset.view = next;
             if(next!=='home')resetLanguages();
             if (more.open) { moreNavigation = true; more.close(); }
-            dialog.close(); searchDialog.close(); account.close();
+            dialog.close(); searchDialog.close();
             document.title = doc.title;
             for (const selector of ['meta[name="description"]','meta[name="robots"]','link[rel="canonical"]','meta[property="og:title"]','meta[property="og:url"]','meta[property="og:description"]','script[type="application/ld+json"]']) {
                 document.head.querySelector(selector)?.remove();
@@ -1009,8 +1022,12 @@ async function setup(root: HTMLElement) {
             toast('Could not open that section. Your current view and drafts are preserved. Try again when connected.');
         }
     }
-    // The trusted reading bridge stays a full-document /home/ host.
-    if (!root.querySelector('[data-reading-shell]')) {
+    {
+        // A document initially served at /apps/ has no reading host. A
+        // hash-only navigation there must load the trusted document first.
+        window.addEventListener('hashchange', () => {
+            if (location.pathname === '/home/' && location.hash === '#reading' && !readingShell) location.reload();
+        });
         root.addEventListener('click', event => {
             const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
             // Office has its own editor lifecycle: use real navigation so beforeunload protects drafts.

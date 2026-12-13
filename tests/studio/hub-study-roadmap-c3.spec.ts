@@ -17,7 +17,7 @@ for(const width of [1440,390]){
  });
 }
 test("C3 signed-out native Today never displays private course targets",async({page})=>{
- await page.goto("/");
+ await page.goto("/home/");
  await expect(page.locator("[data-hub-study-plan]")).toHaveCount(1);
  await expect(page.locator("[data-hub-study-content]")).toBeEmpty();
 });

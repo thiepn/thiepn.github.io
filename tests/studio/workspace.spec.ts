@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const manifest=JSON.parse(fs.readFileSync('src/generated/launch-manifest.json','utf8'));
 const visible = manifest.entries.filter((e:{id:string})=>isHubVisibleApp(e.id));
 const hub={excluded:manifest.excluded,projects:visible.map((e:{id:string})=>({slug:e.id})),expectedCount:HUB_VISIBLE_APP_IDS.length,expectedCategoryCounts:Object.fromEntries(manifest.categories.map((c:{id:string})=>[c.id,visible.filter((e:{category:string})=>e.category===c.id).length]))};
-async function ready(page:Page){await page.goto('/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
+async function ready(page:Page){await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
 async function save(page:Page){await page.locator('[data-workspace-dialog]').getByRole('button',{name:'Save',exact:true}).click();await expect(page.locator('[data-workspace-dialog]')).not.toBeVisible();await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
 async function task(page:Page,title='Read chapter six'){await page.locator('[data-planner] [data-action=new-task]').first().click();await page.getByLabel('Task',{exact:true}).fill(title);await save(page);}
 test('tasks, notes and tracker logs persist through layout edits and reload',async({page})=>{
@@ -83,10 +83,10 @@ test('a delayed automatic reload cannot replace a new layout edit',async({page})
  await page.reload();await expect(page.locator('[data-widget-id]').first()).toHaveAttribute('style',after!);
 });
 test('another tab cannot silently overwrite an active layout edit',async({page,context})=>{
- await ready(page);const other=await context.newPage();await other.goto('/');await expect(other.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');await page.getByRole('button',{name:'Customize',exact:true}).click();await page.locator('[data-resize]').first().focus();await page.keyboard.press('ArrowDown');await task(other,'From another tab');await expect(page.locator('[data-workspace-notice]')).toContainText('Another tab changed');await page.getByRole('button',{name:'Done',exact:true}).click();await expect(page.getByText('Editing layout',{exact:true})).toBeVisible();await expect(page.locator('[data-workspace-notice]')).toContainText('saved layout changed');await other.reload();await expect(other.locator('.ws-task-title')).toHaveText('From another tab');await other.close();
+ await ready(page);const other=await context.newPage();await other.goto('/home/');await expect(other.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');await page.getByRole('button',{name:'Customize',exact:true}).click();await page.locator('[data-resize]').first().focus();await page.keyboard.press('ArrowDown');await task(other,'From another tab');await expect(page.locator('[data-workspace-notice]')).toContainText('Another tab changed');await page.getByRole('button',{name:'Done',exact:true}).click();await expect(page.getByText('Editing layout',{exact:true})).toBeVisible();await expect(page.locator('[data-workspace-notice]')).toContainText('saved layout changed');await other.reload();await expect(other.locator('.ws-task-title')).toHaveText('From another tab');await other.close();
 });
 test('blocked IndexedDB keeps content in memory and never claims it was saved',async({page})=>{
- await page.addInitScript(()=>{Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Blocked','SecurityError');}});});await page.goto('/');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');await taskWithoutSave(page);await expect(page.locator('.ws-task-title')).toHaveText('Unsaved task');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');const download=page.waitForEvent('download');await page.locator('[data-action=export]').first().click();expect((await download).suggestedFilename()).toContain('thiepn-workspace');
+ await page.addInitScript(()=>{Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Blocked','SecurityError');}});});await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');await taskWithoutSave(page);await expect(page.locator('.ws-task-title')).toHaveText('Unsaved task');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');const download=page.waitForEvent('download');await page.locator('[data-action=export]').first().click();expect((await download).suggestedFilename()).toContain('thiepn-workspace');
 });
 async function taskWithoutSave(page:Page){await page.locator('[data-action=new-task]').first().click();await page.getByLabel('Task',{exact:true}).fill('Unsaved task');await page.locator('[data-dialog-submit]').click();}
 test('identity changes clear private local content and do not import it into a guest',async({page})=>{
@@ -119,18 +119,26 @@ test('populated workspace remains readable and keyboard scrollable in both theme
  await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();await expect(page.locator('.ws-nav a.active .ws-icon')).toBeVisible();await page.setViewportSize({width:390,height:844});expect((await page.locator('#ws-title').boundingBox())!.width).toBeGreaterThan(200);
 });
 
-test('root workspace, Apps catalogue and legacy Home share navigation and saved data', async ({page}) => {
+test('root launcher, Apps catalogue and Home share navigation and saved data', async ({page}) => {
  await page.goto('/home/'); await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
  const origin = new URL(page.url()).origin;
  await task(page, 'Keep existing Home data');
  await page.locator('.ws-brand a').click(); await expect(page).toHaveURL(origin + '/');
- await expect(page.locator('.ws-task-title')).toHaveText('Keep existing Home data');
+ await expect(page.locator('#portal-launchpad-heading')).toBeAttached();
+ await expect(page.locator('#hub-main')).not.toContainText('Keep existing Home data');
  await expect(page.locator('[data-library-pilot]')).toHaveCount(0);
+ await page.locator('footer a[href="/home/"]').click();
+ await expect(page.locator('.ws-task-title')).toHaveText('Keep existing Home data');
  await page.locator('.ws-nav').getByRole('link',{name:'Apps',exact:true}).click();
  await expect(page).toHaveURL(origin + '/apps/'); await expect(page.locator('[data-hub-item]')).toHaveCount(hub.expectedCount);
  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://thiepn.dev/apps/');
  await page.locator('.ws-nav').getByRole('link',{name:'Home',exact:true}).click();
- await expect(page).toHaveURL(origin + '/'); await expect(page.locator('.ws-task-title')).toHaveText('Keep existing Home data');
+ await expect(page).toHaveURL(origin + '/home/'); await expect(page.locator('.ws-task-title')).toHaveText('Keep existing Home data');
+ await page.locator('.ws-topbar [data-action=account]').click();
+ await expect(page.locator('[data-reading-shell]')).toBeAttached();
+ await page.goto('/apps/');
+ await page.locator('.ws-nav').getByRole('link',{name:'Home',exact:true}).click();
+ await expect(page).toHaveURL(origin + '/home/');
  await page.locator('.ws-topbar [data-action=account]').click();
  await page.getByRole('link',{name:'Open reading connection',exact:true}).click();
  await expect(page).toHaveURL(origin + '/home/');

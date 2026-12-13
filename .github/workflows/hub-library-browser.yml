@@ -57,7 +57,11 @@ jobs:
         working-directory: .cache/h16-source-library
         run: pnpm install --frozen-lockfile && pnpm check && pnpm test:reader && pnpm exec astro build
       - name: Build isolated Hub fixture (never deploy these artifacts)
-        run: npx astro build --outDir .cache/h16-hub
+        run: |
+          npm run portal:build
+          npx astro build --outDir .cache/h16-hub
+          cp -R portal/dist/portal-assets .cache/h16-hub/
+          cp portal/dist/opensearch.xml .cache/h16-hub/
         env:
           PUBLIC_HUB_LIBRARY_PRIVATE: staged-v1
       - run: npx playwright install --with-deps chromium firefox webkit

@@ -14,7 +14,7 @@ for(const width of [1440,390]){
     });
     const calls:string[]=[];
     page.on("request",r=>{if(r.url().includes("/api/hub/calendar/v1/events"))calls.push(r.url());});
-    await page.goto("/");
+    await page.goto("/home/");
     await expect(page.locator("[data-workspace-status]")).toHaveText("Workspace saved locally");
     await page.locator("[data-action=new-event]").first().click();
     await page.getByLabel("Event",{exact:true}).fill("Source-owned planning event");

@@ -19,7 +19,7 @@ test("C1 Today source has no eager authenticated calendar request", async ({ pag
   page.on("request", request => {
     if (request.url().includes("/api/hub/calendar/v1/events")) remote.push(request.url());
   });
-  await page.goto("/");
+  await page.goto("/home/");
   await expect(page.locator("[data-hub-calendar-c1]")).toHaveCount(1);
   expect(remote).toEqual([]);
 });

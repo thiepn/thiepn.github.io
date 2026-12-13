@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const manifest=JSON.parse(fs.readFileSync('src/generated/launch-manifest.json','utf8'));
 const visible=manifest.entries.filter((e:{id:string})=>isHubVisibleApp(e.id));
 const hub={excluded:manifest.excluded,projects:visible.map((e:{id:string})=>({slug:e.id})),expectedCount:visible.length,expectedCategoryCounts:Object.fromEntries(manifest.categories.map((c:{id:string})=>[c.id,visible.filter((e:{category:string})=>e.category===c.id).length]))};
-async function ready(page:Page,route='/'){await page.goto(route);await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
+async function ready(page:Page,route='/home/'){await page.goto(route);await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
 async function task(page:Page,title:string){await page.locator('[data-planner] [data-action=new-task]').first().click();await page.getByLabel('Task',{exact:true}).fill(title);await page.locator('[data-dialog-submit]').click();await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');}
 async function shell(page:Page){return page.evaluate(()=>{const style=getComputedStyle(document.body);return {font:style.fontFamily,background:style.backgroundColor,color:style.color,rail:document.querySelector('.ws-navigation')!.getBoundingClientRect().width,topbar:document.querySelector('.ws-topbar')!.getBoundingClientRect().height,planner:document.querySelector('.ws-planner')!.getBoundingClientRect().width,title:getComputedStyle(document.querySelector('#ws-title')!).fontSize};});}
 test('Home and Apps share shell geometry, theme, rail state and live planner data',async({page})=>{
@@ -55,7 +55,7 @@ test('mobile More provides secondary destinations and keyboard dismissal',async(
  await more.click();await page.locator('[data-more-dialog]').getByRole('link',{name:'Calendar',exact:true}).click();await expect(page.locator('h1')).toHaveText('Calendar');await expect(more).toHaveAttribute('aria-current','page');await expect(page.locator('[data-more-dialog]')).not.toBeVisible();await expect(page.locator('h1')).toBeFocused();
 });
 test('blocked storage retains in-memory work when switching core tabs',async({page})=>{
- await page.addInitScript(()=>{Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Blocked','SecurityError');}});});await page.goto('/');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');
+ await page.addInitScript(()=>{Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Blocked','SecurityError');}});});await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toContainText('Unsaved');
  await page.locator('[data-capture-draft]').fill('In-memory draft');await page.locator('.ws-nav').getByRole('link',{name:'Apps',exact:true}).click();await expect(page.locator('h1')).toHaveText('Apps');await page.locator('.ws-nav').getByRole('link',{name:'Home',exact:true}).click();await expect(page.locator('[data-capture-draft]')).toHaveValue('In-memory draft');
 });
 

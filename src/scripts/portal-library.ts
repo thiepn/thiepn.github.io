@@ -14,7 +14,7 @@ if (root) {
   let pending: symbol | undefined;
   let joined = false, pilotTimer: ReturnType<typeof setInterval> | undefined;
   const eligible = !pilot || READING_PILOT_MOBILE_ENABLED || desktopReadingPilot(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
-  const available = () => (!hostDialog || hostDialog.open) && !root!.hidden && !document.hidden && (!pilot || (joined && eligible && !pilotRoot?.hidden));
+  const available = () => root!.isConnected && (!hostDialog || hostDialog.open) && !root!.hidden && !document.hidden && (!pilot || (joined && eligible && !pilotRoot?.hidden));
   function endPilot(message = 'Pilot ended. This tab’s reading snapshot was cleared. To return, try the reading pilot and connect this browser again.') {
     if (!pilot) return; joined = false; clearInterval(pilotTimer); pilotTimer = undefined; root!.hidden = true;
     join!.hidden = false; end!.hidden = true; pilotStatus!.textContent = message; clear();
@@ -101,6 +101,7 @@ if (root) {
   radios.forEach(r => r.addEventListener('change', () => void run(() => load(r.value as Operation))));
   form.addEventListener('submit', event => { event.preventDefault(); const query = (form.elements.namedItem('query') as HTMLInputElement).value.trim(); if (query) void run(() => load('search', query)); });
   window.addEventListener('hub:identity', () => { clear(); if (pilot) endPilot(); });
+  window.addEventListener('hub:leave-reading-host', () => { clear(); if (pilot) endPilot(); });
   window.addEventListener('pagehide', () => { clear(); if (pilot) endPilot(); });
   window.addEventListener('pageshow', event => { if (event.persisted) { clear(); if (pilot) endPilot(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clear(); if (pilot) endPilot('Reading cleared when you left Home. Welcome back: try the reading pilot, then connect this browser for fresh progress.'); } controls(); });

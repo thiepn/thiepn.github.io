@@ -182,3 +182,19 @@ test('owner-load deadline fails closed and drops its frame', async ({page}) => {
   const f=await fixture(page); await seed(page); f.hold(); await page.getByRole('button',{name:'Connect this browser',exact:true}).click();
   await expect(page.locator('[data-library-status]')).toContainText('Choose sharing'); await expect(page.locator('iframe')).toHaveCount(0); f.release();
 });
+
+test('leaving Home removes the Library host and clears its private snapshot', async ({page}) => {
+  await fixture(page);
+  await seed(page);
+  await connect(page);
+  await expect(page.locator('[data-library-items]')).toContainText(book.title);
+  await page.locator('[data-action="close-account"]').click();
+  await page.locator('.ws-nav a[href="/apps/"]').click();
+  await expect(page).toHaveURL(HUB+'/apps/');
+  await expect(page.locator('[data-reading-shell], iframe[src*="/library/hub/bridge"]')).toHaveCount(0);
+  await page.locator('.ws-nav a[href="/home/"]').click();
+  await expect(page).toHaveURL(HUB+'/home/');
+  await page.locator('.ws-topbar [data-action=account]').click();
+  await expect(page.locator('[data-private-library]')).toBeVisible();
+  await expect(page.locator('[data-library-items]')).toBeEmpty();
+});

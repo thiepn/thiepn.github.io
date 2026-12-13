@@ -122,6 +122,8 @@ import {
   validateOutboundRssUrl,
 } from './rssProxyGuard';
 
+await Promise.all([loadLocale('en'),loadLocale('de'),loadLocale('ko')]);
+
 test('V3.1 public catalogue preserves exact 14 apps in canonical order and valid cluster flows', () => {
   const apps = getPublicApps();
   assert.equal(apps.length, 14);
@@ -1677,5 +1679,3 @@ test('Every list crosses former export caps intact or the entire code is refused
   assert.deepEqual([merged.externalSites.length,merged.customBoards.length,merged.customFeeds.length,merged.readLater.length,merged.mutedNewsKeywords.length],[121,41,31,51,51]);
   assert.throws(()=>encodeTransferCode({...p,mutedNewsKeywords:['한'.repeat(30000)]}),/64 KB/);
 });
-
-await Promise.all([loadLocale('en'),loadLocale('de'),loadLocale('ko')]);

@@ -5,7 +5,7 @@ test('native Notes owner-consent summary is private, source-bound and mobile rea
   await context.route('**/notes/?hubNotes=*',route=>route.fulfill({
     status:200,contentType:'text/html',body:"<!doctype html><html><body><button id=\"consent\">Share Notes overview once</button><script>\ndocument.querySelector('#consent').addEventListener('click', () => {\n  window.opener.postMessage({\n    type:'thiepn:notes-hub-local:v1',\n    nonce:new URL(location.href).searchParams.get('hubNotes'),\n    snapshot:{\n      schema:'thiepn:notes-hub-local',version:1,source:'notes-local-device',\n      generatedAt:new Date().toISOString(),activeCount:1,\n      notes:[{id:'note-1',title:'Notes-owned <lecture>',updatedAt:new Date().toISOString(),pinned:true}],\n      reminders:[{id:'reminder-1',noteId:'note-1',title:'Notes-owned <lecture>',dueAt:new Date(Date.now()+3600000).toISOString()}]\n    }\n  },location.origin);\n});\n</script></body></html>"
   }));
-  await page.goto('/');
+  await page.goto('/home/');
   await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
   // Home preserves legacy Workspace as the initial mode in existing sessions.
   // Enter the native H20 Today view explicitly rather than assuming its mode.

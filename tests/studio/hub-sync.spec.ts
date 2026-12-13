@@ -58,7 +58,7 @@ function backend(options={sharing:false,probeEligible:false}) {
    } else {await route.fulfill({status:404,json:{message:'unexpected RPC'}});return;}
    await route.fulfill({json:result});
   });
-  const page=await context.newPage();await page.bringToFront();if(clock)await page.clock.install();await page.goto('https://thiepn.dev/');if(storageMode==='session-blocked'){await expect(page.locator('[data-hub-account]')).toHaveAttribute('data-account-failure','SecurityError');return {page,context};}try {
+  const page=await context.newPage();await page.bringToFront();if(clock)await page.clock.install();await page.goto('https://thiepn.dev/home/');if(storageMode==='session-blocked'){await expect(page.locator('[data-hub-account]')).toHaveAttribute('data-account-failure','SecurityError');return {page,context};}try {
    // Cold SSO includes the bounded eight-second Account probe plus PKCE
    // navigation and verification. Local-token/guest assertions stay at 5s.
    await expect(page.locator('[data-storage-label]')).toHaveText(owner||options.probeEligible?'THIEPN Account':'This device',{timeout:owner===null&&options.probeEligible?15_000:5_000});
@@ -76,7 +76,7 @@ test('two independent devices sync tasks, offline changes and app navigation wit
  await task(b.page,'Second device task');await sync(b.page);await sync(a.page);await expect(a.page.locator('.ws-task-title')).toHaveText(['First device task','Second device task']);
  api.offline(true);await task(a.page,'Offline task');await a.page.locator('[data-action=cloud-retry]').first().click();await expect(a.page.locator('[data-cloud-status]').first()).not.toHaveText('Synced with your account');
  api.offline(false);await sync(a.page);await sync(b.page);await expect(b.page.locator('.ws-task-title')).toHaveCount(3);
- await a.page.locator('a[href="/apps/"]').first().click();await expect(a.page).toHaveURL('https://thiepn.dev/apps/');await a.page.locator('a[href="/"]').first().click();await expect(a.page.locator('.ws-task-title')).toHaveCount(3);
+ await a.page.locator('a[href="/apps/"]').first().click();await expect(a.page).toHaveURL('https://thiepn.dev/apps/');await a.page.locator('a[href="/home/"]').first().click();await expect(a.page.locator('.ws-task-title')).toHaveCount(3);
  const other=await api.device(browser,OTHER);await sync(other.page);await expect(other.page.locator('.ws-task-title')).toHaveCount(0);expect(api.heads.get(OTHER)?.state).not.toEqual(api.heads.get(OWNER)?.state);
  await Promise.all([a.context.close(),b.context.close(),other.context.close()]);
 });
@@ -96,7 +96,7 @@ test('mobile account dialog exposes cloud status and recovery actions',async({br
 });
 
 test('the shared SDK completes explicit PKCE sign-in and consumes the callback once',async({browser})=>{
- const api=backend(),a=await api.device(browser,null);await a.page.locator('.ws-topbar [data-action=account]').click();await a.page.locator('[data-auth-login]').click();await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account');await expect(a.page).toHaveURL('https://thiepn.dev/');expect(api.exchanges()).toBe(1);await a.page.reload();await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account');expect(api.exchanges()).toBe(1);await a.context.close();
+ const api=backend(),a=await api.device(browser,null);await a.page.locator('.ws-topbar [data-action=account]').click();await a.page.locator('[data-auth-login]').click();await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account');await expect(a.page).toHaveURL('https://thiepn.dev/home/');expect(api.exchanges()).toBe(1);await a.page.reload();await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account');expect(api.exchanges()).toBe(1);await a.context.close();
 });
 test('an eligible Account session connects Hub automatically through tokenless SSO and PKCE',async({browser})=>{
  const api=backend({sharing:false,probeEligible:true}),a=await api.device(browser,null);expect(api.exchanges()).toBe(1);await sync(a.page);await a.context.close();
@@ -105,7 +105,7 @@ for(const storageMode of ['normal','idb-blocked'] as const)test(`fresh tabs reus
  const api=backend({sharing:false,probeEligible:true}),a=await api.device(browser,null,undefined,false,storageMode);
  expect(api.exchanges()).toBe(1);await a.page.close();
  const next=await a.context.newPage();const destinations:string[]=[];next.on('framenavigated',frame=>{if(frame===next.mainFrame())destinations.push(frame.url());});
- await next.goto('https://thiepn.dev/');await expect(next.locator('[data-storage-label]')).toHaveText('THIEPN Account');
+ await next.goto('https://thiepn.dev/home/');await expect(next.locator('[data-storage-label]')).toHaveText('THIEPN Account');
  expect(api.exchanges()).toBe(1);expect(destinations.every(url=>new URL(url).origin==='https://thiepn.dev')).toBe(true);
  await a.context.close();
 });
@@ -142,7 +142,7 @@ test('concurrent new tabs share one rotating refresh even without Web Locks',asy
   const pages=await Promise.all([a.context.newPage(),a.context.newPage()]);
   try {
    await Promise.all(pages.map(async page=>{
-    await page.goto('https://thiepn.dev/');
+    await page.goto('https://thiepn.dev/home/');
     expect(await page.evaluate(()=>({hidden:document.hidden,locks:Boolean(navigator.locks)}))).toEqual({hidden:false,locks:false});
     await expect(page.locator('[data-storage-label]')).toHaveText('THIEPN Account');
     await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
@@ -183,7 +183,7 @@ test('durable Account token cannot be downgraded by stale localStorage mirror',a
   });
   await a.page.close();
   const next=await a.context.newPage();
-  await next.goto('https://thiepn.dev/');
+  await next.goto('https://thiepn.dev/home/');
   await expect(next.locator('[data-storage-label]')).toHaveText('THIEPN Account');
   expect(api.exchanges()).toBe(1);
   expect(api.refreshes()).toBe(0);
@@ -194,10 +194,10 @@ test('full app storage does not block automatic Account connection or erase app 
  const preserved=()=>a.page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('fixture:app-data:')).reduce((size,key)=>size+localStorage.getItem(key)!.length,0));
  const before=await preserved();expect(before).toBeGreaterThan(4_000_000);expect(api.exchanges()).toBe(1);await sync(a.page);
  await a.page.reload();await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account');expect(api.exchanges()).toBe(1);expect(await preserved()).toBe(before);
- const other=await a.context.newPage();await other.goto('https://thiepn.dev/');await expect(other.locator('[data-storage-label]')).toHaveText('THIEPN Account',{timeout:15_000});expect(api.exchanges()).toBe(1);
+ const other=await a.context.newPage();await other.goto('https://thiepn.dev/home/');await expect(other.locator('[data-storage-label]')).toHaveText('THIEPN Account',{timeout:15_000});expect(api.exchanges()).toBe(1);
  await a.page.locator('.ws-topbar [data-action=account]').click();await a.page.locator('[data-auth-logout]').click();await expect(other.locator('[data-storage-label]')).toHaveText('This device');
  await a.page.reload();await expect(a.page.locator('[data-storage-label]')).toHaveText('This device');expect(await preserved()).toBe(before);
- await Promise.all([a.page.close(),other.close()]);const fresh=await a.context.newPage();await fresh.goto('https://thiepn.dev/');await expect(fresh.locator('[data-storage-label]')).toHaveText('This device');expect(api.exchanges()).toBe(1);await a.context.close();
+ await Promise.all([a.page.close(),other.close()]);const fresh=await a.context.newPage();await fresh.goto('https://thiepn.dev/home/');await expect(fresh.locator('[data-storage-label]')).toHaveText('This device');expect(api.exchanges()).toBe(1);await a.context.close();
 });
 test('Try again restarts Account initialization after session storage recovers',async({browser})=>{
  const api=backend({sharing:false,probeEligible:true}),a=await api.device(browser,null,undefined,false,'session-blocked');
@@ -209,7 +209,7 @@ test('visitors get an introduction and can choose their local workspace without 
  const api=backend(),a=await api.device(browser,null);
  await expect(a.page.locator('[data-visitor-welcome]')).toBeVisible();await expect(a.page.getByRole('heading',{level:1})).toHaveText('THIEPN Hub');await expect(a.page.locator('[data-visitor-welcome] a[href="/apps/"]')).toBeVisible();
  await a.page.getByRole('link',{name:'Explore apps',exact:false}).click();await expect(a.page).toHaveURL('https://thiepn.dev/apps/');await expect(a.page.locator('[data-hub-item]')).toHaveCount(14);
- await a.page.goto('https://thiepn.dev/');await a.page.getByRole('button',{name:'Use this workspace',exact:true}).click();await expect(a.page.locator('[data-visitor-welcome]')).not.toBeVisible();
+ await a.page.goto('https://thiepn.dev/home/');await a.page.getByRole('button',{name:'Use this workspace',exact:true}).click();await expect(a.page.locator('[data-visitor-welcome]')).not.toBeVisible();
  await a.page.reload();await expect(a.page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');await expect(a.page.locator('[data-visitor-welcome]')).not.toBeVisible();expect(api.exchanges()).toBe(0);await a.context.close();
 });
 test('Account initialization failure leaves local tasks usable and persistent',async({browser})=>{
@@ -289,7 +289,7 @@ for(const trigger of ['focus','periodic'] as const)test(`Account sign-in is disc
    await expect(a.page.locator('iframe[src*="/sso/probe"]')).toHaveCount(1);
    await a.page.locator('[data-capture-draft]').fill('Latest guest draft written during discovery');
    await expect.poll(()=>a.page.evaluate(()=>typeof (window as any).__continueAccountNavigation)).toBe('function');
-   await expect(a.page).toHaveURL('https://thiepn.dev/');
+   await expect(a.page).toHaveURL('https://thiepn.dev/home/');
    await a.page.evaluate(()=>(window as any).__continueAccountNavigation());
   }
   await expect(a.page.locator('[data-storage-label]')).toHaveText('THIEPN Account',{timeout:10_000});expect(api.exchanges()).toBe(1);
