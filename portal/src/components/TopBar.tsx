@@ -114,6 +114,10 @@ export function TopBar() {
         aria-label={pt.ultimate.prefsPopoverTitle}
         className="absolute right-0 top-[calc(100%+8px)] z-50 w-72 rounded-xl border border-[#E2E6ED] dark:border-[#262F3D] bg-white dark:bg-[#161B22] shadow-xl p-3.5 space-y-3.5"
       >
+        <button type="button" className="w-full text-left px-2.5 py-2 rounded-lg text-sm font-semibold text-[#1D4ED8] dark:text-[#93C5FD] cursor-pointer" onClick={() => {
+          setPopoverOpen(false);
+          navigate('/account');
+        }}>{dict.system.account} →</button>
         {/* Theme selector */}
         <div className="space-y-1.5">
           <div className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
@@ -275,9 +279,6 @@ export function TopBar() {
           <a href="/?desk" className="block px-2.5 py-2 text-xs font-medium text-[#1D4ED8] dark:text-[#93C5FD] hover:underline">
             {{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]} →
           </a>
-          <div className="px-2.5 pt-1.5 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-            {pt.daily.guestStatus}
-          </div>
         </div>
       </div>
     );

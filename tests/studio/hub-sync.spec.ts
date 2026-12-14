@@ -299,3 +299,69 @@ for(const trigger of ['focus','periodic'] as const)test(`Account sign-in is disc
   }
  }finally{await a.context.close();}
 });
+
+for (const width of [390, 1280]) test('launcher account uses the workspace session and signs out across tabs '+width, async ({browser}) => {
+  test.setTimeout(60000);
+  const api = backend();
+  const {page,context} = await api.device(browser,null,{width,height:844});
+  await page.goto('https://thiepn.dev/');
+  await page.getByRole('button',{name:'Preferences & Account'}).click();
+  await page.getByRole('button',{name:/THIEPN Account/}).click();
+  await page.locator('[data-auth-login]').click();
+  await expect(page).toHaveURL('https://thiepn.dev/account/');
+  await expect(page.locator('[data-auth-status]')).toHaveText('fixture@example.test');
+  expect(api.exchanges()).toBe(1);
+  await page.reload();
+  await expect(page.locator('[data-auth-status]')).toHaveText('fixture@example.test');
+  await page.getByRole('tab',{name:'Connections',exact:true}).click();
+  await expect(page.locator('[data-auth-status]')).toHaveText('fixture@example.test');
+  await expect(page.locator('[data-auth-switch]')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const desk = await context.newPage();
+  await desk.goto('https://thiepn.dev/?desk');
+  await expect(desk.locator('[data-storage-label]')).toHaveText('THIEPN Account');
+  await page.bringToFront();
+  await page.locator('[data-auth-logout]').click();
+  await expect(page.locator('[data-auth-login]')).toBeVisible();
+  await desk.bringToFront();
+  await expect(desk.locator('[data-storage-label]')).toHaveText('This device');
+  await page.bringToFront();
+  await page.reload();
+  await expect(page.locator('[data-auth-login]')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('fixture@example.test');
+  expect(api.exchanges()).toBe(1);
+  await context.close();
+});
+
+test('launcher account reports blocked session storage and recovers after retry',async({browser})=>{
+  const api=backend();
+  const {page,context}=await api.device(browser,null,{width:390,height:844},false,'session-blocked');
+  await page.goto('https://thiepn.dev/account/');
+  await expect(page.locator('[data-auth-status]')).toContainText('session storage is blocked');
+  await expect(page.locator('[data-auth-logout]')).toBeHidden();
+  await expect(page.locator('[data-auth-login]')).toBeHidden();
+  await page.evaluate(()=>localStorage.setItem('fixture:session-recovered','1'));
+  await page.locator('[data-auth-retry]').click();
+  await expect(page.locator('[data-auth-login]')).toBeVisible();
+  expect(api.exchanges()).toBe(0);
+  await context.close();
+});
+
+test('launcher account switch returns to Connections and does not upload local launcher settings', async ({browser})=>{
+  const api=backend();
+  const {page,context}=await api.device(browser,null);
+  await page.goto('https://thiepn.dev/account/');
+  await page.locator('#local-display-name').fill('Local name only');
+  await page.getByRole('tab',{name:'Connections',exact:true}).click();
+  await page.locator('[data-auth-login]').click();
+  await expect(page).toHaveURL('https://thiepn.dev/connections/');
+  await expect(page.locator('[data-auth-status]')).toHaveText('fixture@example.test');
+  await page.locator('[data-auth-switch]').click();
+  await expect.poll(()=>api.exchanges()).toBe(2);
+  await expect(page.locator('[data-auth-status]')).toHaveText('fixture@example.test');
+  await expect(page).toHaveURL('https://thiepn.dev/connections/');
+  await page.getByRole('tab',{name:'THIEPN Account',exact:true}).click();
+  await expect(page.locator('#local-display-name')).toHaveValue('Local name only');
+  expect(JSON.stringify(api.writes)).not.toContain('Local name only');
+  await context.close();
+});

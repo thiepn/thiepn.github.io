@@ -1,22 +1,19 @@
 import {
-  ArrowUpRight,
   Download,
   ShieldCheck,
   Upload,
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
-import {
-  ACCOUNT_STATE_DEFINITIONS,
-  getAccountBoundaryInfo,
-  getConnectionDescriptors,
-} from '../adapters/accountAdapter';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { getConnectionDescriptors } from '../adapters/accountAdapter';
 import { useHub } from '../context/HubContext';
-import { ACCOUNT_PORTAL_URL, ECOSYSTEM_NOTES, getPublicApps } from '../data/registry';
+import { ECOSYSTEM_NOTES, getPublicApps } from '../data/registry';
 import { pickText } from '../i18n/translations';
 import type { Locale, StartSurface, SystemTab, ThemeMode } from '../types/hub';
 import { handleTabListKeyDown } from '../utils/useModalFocus';
+
+const AccountPanel = lazy(() => import('./AccountPanel'));
 
 export function SystemView() {
   const {
@@ -35,7 +32,6 @@ export function SystemView() {
   } = useHub();
 
   const tab: SystemTab = route.systemTab;
-  const accountInfo = getAccountBoundaryInfo(isOnline);
   const connections = getConnectionDescriptors(isOnline);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -129,38 +125,7 @@ export function SystemView() {
         <div className="space-y-6">
           <div className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#526071] dark:text-[#94A3B8]">
-                <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                  {isOnline ? dict.system.guestBadge : dict.system.offlineBadge}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{accountInfo.portalUrl}</span>
-              </div>
-              <h2 className="font-display text-xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                {dict.system.accountLocalSessionTitle}
-              </h2>
-              <p className="text-sm leading-relaxed text-[#526071] dark:text-[#94A3B8]">
-                {dict.system.accountLocalSessionBody}
-              </p>
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <a
-                  href="/home/settings/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-medium"
-                >
-                  <span>{({en:'Workspace & account sync',de:'Arbeitsbereich & Kontosynchronisierung',ko:'작업 공간 및 계정 동기화'})[locale]}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
-                <a className="text-sm underline" href={ACCOUNT_PORTAL_URL} rel="noreferrer">{dict.gateway.accountPortalLink}</a>
-                <button
-                  type="button"
-                  onClick={() => navigate('/connections')}
-                  className="px-4 py-2.5 rounded-lg border border-[#E2E6ED] dark:border-[#242C3D] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] cursor-pointer"
-                >
-                  {dict.system.connections}
-                </button>
-              </div>
+              <Suspense fallback={<p role="status">…</p>}><AccountPanel /></Suspense>
             </div>
 
             <div className="lg:col-span-5 p-4 rounded-lg bg-[#F8F9FB] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D] space-y-3">
@@ -183,46 +148,17 @@ export function SystemView() {
               </p>
             </div>
           </div>
-
-          {/* Transparent Account Lifecycle States */}
-          <div className="rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] p-6 space-y-4">
-            <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
-              {dict.system.accountStateModelTitle}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {ACCOUNT_STATE_DEFINITIONS.map((def) => {
-                const isCurrent = def.state === accountInfo.status;
-                return (
-                  <div
-                    key={def.state}
-                    className={`p-4 rounded-lg border ${
-                      isCurrent
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8]/5 dark:border-[#60A5FA]'
-                        : 'border-[#E2E6ED] dark:border-[#242C3D] bg-[#F8F9FB] dark:bg-[#181E2B]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      <span>{pickText(def.label, locale)}</span>
-                      {isCurrent && (
-                        <span className="font-mono text-[#1D4ED8] dark:text-[#60A5FA]">
-                          {dict.system.accountCurrentTag}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1.5 leading-relaxed">
-                      {pickText(def.description, locale)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 
       {/* ================= CONNECTIONS ================= */}
       {tab === 'connections' && (
         <div className="space-y-4">
+          <article className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
+            <h2 className="font-display text-lg font-semibold">{dict.system.account}</h2>
+            <Suspense fallback={<p role="status">…</p>}><AccountPanel /></Suspense>
+            <a className="block text-sm underline" href="/home/connections/">{dict.system.connections} →</a>
+          </article>
           {connections.map((conn) => (
             <article
               key={conn.id}
@@ -240,9 +176,7 @@ export function SystemView() {
                 <div className="text-xs font-mono text-[#526071] dark:text-[#94A3B8]">
                   {conn.status === 'offline'
                     ? dict.system.offlineBadge
-                    : conn.status === 'guest_boundary'
-                      ? dict.system.connectionsGuestStatus
-                      : dict.system.connectionsOptInStatus}
+                    : dict.system.connectionsOptInStatus}
                 </div>
               </div>
 

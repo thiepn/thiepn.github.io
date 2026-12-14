@@ -126,8 +126,6 @@ export interface Dictionary {
     createClusterWorkspace: string;
     updatesTitle: string;
     updatesSubtitle: string;
-    accountNoticeTitle: string;
-    accountNoticeBody: string;
     accountPortalLink: string;
     footerAbout: string;
     footerDirectory: string;
@@ -327,14 +325,10 @@ export interface Dictionary {
     about: string;
     accountTitle: string;
     accountSubtitle: string;
-    accountLocalSessionTitle: string;
     accountLocalSessionBody: string;
     accountLocalNameLabel: string;
     accountLocalNamePlaceholder: string;
     accountLocalNameHint: string;
-    accountStateModelTitle: string;
-    accountCurrentTag: string;
-    guestBadge: string;
     offlineBadge: string;
     onlineBadge: string;
     connectionsTitle: string;
@@ -342,7 +336,6 @@ export interface Dictionary {
     connectionsCapabilities: string;
     connectionsPermissions: string;
     connectionsNoneGranted: string;
-    connectionsGuestStatus: string;
     connectionsOptInStatus: string;
     settingsTitle: string;
     settingsSubtitle: string;

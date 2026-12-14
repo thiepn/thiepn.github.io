@@ -160,7 +160,6 @@ export interface PortalDictionary {
     greetingMorning: string;
     greetingAfternoon: string;
     greetingEvening: string;
-    guestStatus: string;
     quickCapturePlaceholder: string;
     addTaskBtn: string;
     addNoteBtn: string;

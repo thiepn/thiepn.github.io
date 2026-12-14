@@ -81,10 +81,11 @@ export async function prepareAccountNavigation() {
   window.dispatchEvent(new CustomEvent('hub:before-account-navigation', { detail: { wait: (promise: Promise<void>) => work.push(promise) } }));
   await Promise.all(work);
 }
+const returnPaths = ['/', '/?desk', '/account/', '/connections/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'];
 function returnTo(): string {
   if (location.pathname === '/' && document.querySelector('[data-workspace]')) return '/?desk';
-  const paths = ['/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'];
-  return paths.includes(location.pathname) ? location.pathname : '/';
+  const path = location.pathname.replace(/\/?$/, '/');
+  return returnPaths.includes(path) ? path : '/';
 }
 export async function setupHubAccount(root: HTMLElement, publish: (identity: HubIdentity) => void) {
   const status = root.querySelector<HTMLElement>('[data-auth-status]')!;
@@ -264,7 +265,7 @@ export async function setupHubAccount(root: HTMLElement, publish: (identity: Hub
       if (activeIdentity.status === 'signed-in') {
         await durable.flush();
         const target = sessionStorage.getItem(RETURN) ?? '/'; sessionStorage.removeItem(RETURN);
-        location.replace(['/', '/?desk', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'].includes(target) ? target : '/');
+        location.replace(returnPaths.includes(target) ? target : '/');
       }
     } else {
       // Guest-first: Account discovery runs in the background; private owner
@@ -279,6 +280,8 @@ export async function setupHubAccount(root: HTMLElement, publish: (identity: Hub
     show({ status: 'signed-out' }, storageError
       ? 'Browser session storage is blocked. Allow storage, then try again.'
       : 'Cloud sync could not start. Try again.');
-    retry.hidden=false;
+    // Initialization failed before the sign-in handler was bound.
+    login.hidden = true;
+    retry.hidden = false;
   }
 }

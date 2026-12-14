@@ -226,11 +226,12 @@ export function HubProvider({ children, snapshot, query }: {
         activeWorkspaceId: parsed.workspaceId ?? prev.activeWorkspaceId,
       }));
     }
-    if (typeof window !== 'undefined' && window.location.pathname !== parsed.path) {
+    if (typeof window !== 'undefined') {
       try {
         const dest = ['/apps','/directory','/inbox','/flows','/about'].includes(parsed.path)
           ? '/portal' + parsed.path : parsed.workspaceId ? '/workspaces?desk=' + encodeURIComponent(parsed.workspaceId) : parsed.path;
-        window.history.pushState({}, '', dest);
+        const url = parsed.section === 'system' ? dest + '/' : dest;
+        if (window.location.pathname + window.location.search !== url) window.history.pushState({}, '', url);
       } catch {
         // Ignore history pushState restriction in sandboxed frames
       }

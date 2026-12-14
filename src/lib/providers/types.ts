@@ -7,7 +7,7 @@ export interface ProviderManifest {
   id: ProviderId; appSlug: string; scope: 'account' | 'device'; coverage: string;
   privateReadsEnabled: boolean; inlineWritesEnabled: boolean;
   operations: { summary: boolean; continue: boolean; search: boolean; capture: boolean; inbox: boolean };
-  requiredPermissions: Record<Operation, string>; actions: Record<string, string>;
+  requiredPermissions: Record<Operation, string>; actions: Partial<Record<string, string>>;
 }
 export interface ContinueItem { resourceId: string; title: string; updatedAt: string; format?: 'epub' | 'pdf' | 'web'; edition?: number; releaseVersion?: string; current?: number; furthest?: number; dimension?: 'wording' | 'reference' | 'learning'; }
 export interface ProviderData { items: ContinueItem[]; dueTaskCount?: number; dueVerseCount?: number; newVerseCount?: number; }
