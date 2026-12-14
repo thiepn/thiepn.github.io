@@ -208,19 +208,22 @@ export function GatewayView() {
     }
 
     let active = true;
-    fetchLiveWeather(targetLocation, tempUnit)
-      .then((data) => {
-        if (!active) return;
-        setWeather(data);
-        setWeatherLoading(false);
-        setWeatherError(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setWeatherLoading(false);
-        if (!cached) setWeatherError(true);
-      });
+    const timer = window.setTimeout(() => {
+      fetchLiveWeather(targetLocation, tempUnit)
+        .then((data) => {
+          if (!active) return;
+          setWeather(data);
+          setWeatherLoading(false);
+          setWeatherError(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setWeatherLoading(false);
+          if (!cached) setWeatherError(true);
+        });
+    }, weatherRetryTick ? 0 : 800);
     return () => {
+      window.clearTimeout(timer);
       active = false;
     };
   }, [locName, locLat, locLon, locCountry, tempUnit, isOnline, weatherRetryTick]);

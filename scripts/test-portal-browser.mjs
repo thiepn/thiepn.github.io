@@ -5,6 +5,59 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH}
 const origin = process.env.PORTAL_TEST_ORIGIN ?? 'http://localhost:4195';
 assert(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
 try {
+  // Pause the entry to exercise real interactions before the full launcher mounts.
+  {
+    const context = await browser.newContext({serviceWorkers:'block'});
+    const page = await context.newPage();
+    let resume;
+    const entry = new Promise(resolve=>{ resume=resolve; });
+    await page.route('**/portal-assets/index-*.js', async route=>{
+      await entry;
+      await route.continue();
+    });
+    try {
+      await page.goto(origin,{waitUntil:'commit'});
+      await page.locator('#early-search').fill('Notes');
+      assert.equal(await page.locator('#early-hub a').last().getAttribute('href'),'/portal/apps/');
+    } finally { resume(); }
+    await page.waitForFunction(()=>document.querySelector('[role=dialog] input')?.value==='Notes');
+    assert.equal(await page.locator('#early-hub').count(),0);
+    await context.close();
+    console.log('Early search preserved');
+  }
+  for (const blocked of [true,false]) {
+    const context = await browser.newContext({serviceWorkers:'block'});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e=>errors.push(e.message));
+    await page.addInitScript(deny=>{
+      if (deny) {
+        Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}});
+      } else {
+        // Fill a real isolated Chromium quota. The only expendable entry is the live cache.
+        localStorage.setItem('keep','user data');
+        localStorage.setItem('thiepn_portal_live_cache_v1',' '.repeat(256*1024));
+        for (let size=1024*1024;size>=1024;size/=2) {
+          try {
+            while (localStorage.length<64) localStorage.setItem('fill'+localStorage.length,'x'.repeat(size));
+          } catch (e) { if(e.name!=='QuotaExceededError') throw e; }
+        }
+      }
+    },blocked);
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.locator('#hub-main').waitFor();
+    if (blocked) {
+      await page.getByText(/Cannot save changes/).waitFor();
+    } else {
+      await page.waitForFunction(()=>localStorage.getItem('thiepn_hub_v1_state'));
+      assert.equal(await page.evaluate(()=>localStorage.getItem('keep')),'user data');
+      assert.notEqual(await page.evaluate(()=>localStorage.getItem('thiepn_portal_live_cache_v1')?.length),256*1024);
+      assert.equal(await page.locator('[role=alert]').count(),0);
+    }
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log(blocked?'Blocked storage handled':'Full quota recovered');
+  }
   for (const width of [1280,390]) {
     const context = await browser.newContext({viewport:{width,height:820}});
     const errors = [];

@@ -12,7 +12,7 @@ import type {
   ThemeMode,
 } from '../types/hub';
 import {
-  HUB_STORAGE_KEY,
+  mergeImportedState,
   loadHubStateFromStorage,
   parseHubRoute,
   recordActivity,
@@ -20,7 +20,9 @@ import {
 } from '../utils/store';
 import { parseExternalStorageEvent, reconcileCrossTabWrite } from '../utils/sync';
 import type { PortableTransferPayload } from '../utils/transfer';
-import { validateHubBackupJson } from '../utils/validation';
+import { browserStorage } from '../utils/browserStorage';
+import type { readStartup } from '../startup';
+import { validateHubBackupPayload } from '../utils/validation';
 import { useFocusTimerDomain } from './domains/useFocusTimerDomain';
 import { usePortalDomain } from './domains/usePortalDomain';
 import { useProductivityDomain } from './domains/useProductivityDomain';
@@ -114,23 +116,23 @@ export interface HubContextValue
 
 const HubContext = createContext<HubContextValue | null>(null);
 
-export function HubProvider({ children }: { children: React.ReactNode }) {
-  const initialStorageRaw = useRef<string | null>(
-    typeof window !== 'undefined' ? window.localStorage.getItem(HUB_STORAGE_KEY) : null
-  );
-  const lastKnownSerializedRef = useRef<string | null>(initialStorageRaw.current);
+export function HubProvider({ children, snapshot, query }: {
+  children: React.ReactNode;
+  snapshot: ReturnType<typeof readStartup>;
+  query: string | null;
+}) {
+  const lastKnownSerializedRef = useRef(snapshot.raw);
   const pendingExternalSyncRef = useRef<{ state: HubState; serialized: string } | null>(null);
-  const isFirstPersistRef = useRef(true);
-
   const [state, setState] = useState<HubState>(() => {
-    if (typeof window === 'undefined') return loadHubStateFromStorage(undefined);
-    const raw = initialStorageRaw.current;
-    if (raw) {
-      const strict = validateHubBackupJson(raw, { preserveRunningFocus: true });
+    if (snapshot.saved) {
+      const strict = validateHubBackupPayload(snapshot.saved, { preserveRunningFocus: true });
       if (strict.ok) return unifyLegacyShortcutsIntoSites(strict.state);
     }
-    return loadHubStateFromStorage(window.localStorage);
+    const base = loadHubStateFromStorage();
+    return snapshot.saved ? unifyLegacyShortcutsIntoSites(mergeImportedState(base, snapshot.saved)) : base;
   });
+  const persistedState = useRef(snapshot.saved ? state : null);
+  const unsaved = useRef(false);
 
   const [route, setRoute] = useState<ParsedRoute>(() => {
     if (typeof window === 'undefined') return parseHubRoute('/');
@@ -146,13 +148,13 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   );
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [hasSyncConflict, setHasSyncConflict] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(query !== null);
   const [utilitiesDrawerTab, setUtilitiesDrawerTab] = useState<UtilityTabId | null>(null);
   const [customizeDrawerOpen, setCustomizeDrawerOpen] = useState(false);
   const [startPageModalOpen, setStartPageModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [pendingTransfer, setPendingTransfer] = useState<PortableTransferPayload | null>(null);
-  const [initialOmniboxQuery, setInitialOmniboxQuery] = useState<string | null>(null);
+  const [initialOmniboxQuery, setInitialOmniboxQuery] = useState<string | null>(query);
   const [siteModal, setSiteModal] = useState<SiteModalState>({
     open: false,
     editingSite: null,
@@ -299,32 +301,16 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   // Persist state locally with cross-tab overwrite guard
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const nextSerialized = JSON.stringify(state);
-    if (isFirstPersistRef.current) {
-      isFirstPersistRef.current = false;
-      if (lastKnownSerializedRef.current === nextSerialized) {
-        return;
-      }
-      if (lastKnownSerializedRef.current === null) {
-        const res = reconcileCrossTabWrite({
-          nextState: state,
-          lastKnownSerialized: null,
-          storage: window.localStorage,
-        });
-        if (res.status === 'saved') {
-          lastKnownSerializedRef.current = res.serialized;
-        }
-        return;
-      }
-    }
-    if (nextSerialized === lastKnownSerializedRef.current) return;
-
+    // Opening a page is not an edit. Do not rewrite legacy or damaged snapshots.
+    if (persistedState.current === state) return;
     const res = reconcileCrossTabWrite({
       nextState: state,
       lastKnownSerialized: lastKnownSerializedRef.current,
-      storage: window.localStorage,
+      storage: snapshot.raw !== null && !snapshot.saved ? undefined : browserStorage(),
     });
+    unsaved.current = res.status !== 'saved';
     if (res.status === 'saved') {
+      persistedState.current = state;
       lastKnownSerializedRef.current = res.serialized;
       pendingExternalSyncRef.current = null;
       setHasSyncConflict(false);
@@ -337,7 +323,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setHasSyncConflict(true);
     } else {
       setStorageWarning(
-        CONVERGENCE_TRANSLATIONS[locale].transfer.storageQuotaError
+        CONVERGENCE_TRANSLATIONS[locale].transfer[res.quota ? 'storageQuotaError' : 'storageBlocked']
       );
     }
   }, [state]);
@@ -352,6 +338,12 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         lastKnownSerialized: lastKnownSerializedRef.current,
       });
       if (!parsed.ok) return;
+      if (unsaved.current) {
+        pendingExternalSyncRef.current = parsed;
+        setHasSyncConflict(true);
+        return;
+      }
+      persistedState.current = parsed.state;
       lastKnownSerializedRef.current = parsed.serialized;
       pendingExternalSyncRef.current = null;
       setHasSyncConflict(false);
@@ -371,6 +363,9 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setHasSyncConflict(false);
       return;
     }
+    persistedState.current = pending.state;
+    unsaved.current = false;
+    setStorageWarning(null);
     lastKnownSerializedRef.current = pending.serialized;
     pendingExternalSyncRef.current = null;
     setHasSyncConflict(false);
@@ -386,14 +381,18 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     const res = reconcileCrossTabWrite({
       nextState: state,
       lastKnownSerialized: lastKnownSerializedRef.current,
-      storage: window.localStorage,
+      storage: browserStorage(),
       force: true,
     });
     if (res.status === 'saved') {
+      persistedState.current = state;
+      unsaved.current = false;
       lastKnownSerializedRef.current = res.serialized;
       pendingExternalSyncRef.current = null;
       setHasSyncConflict(false);
       setStorageWarning(null);
+    } else if (res.status === 'error') {
+      setStorageWarning(CONVERGENCE_TRANSLATIONS[locale].transfer[res.quota ? 'storageQuotaError' : 'storageBlocked']);
     }
   }, [state]);
 

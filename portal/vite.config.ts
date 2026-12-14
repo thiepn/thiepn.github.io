@@ -16,14 +16,23 @@ export default defineConfig({
         if (!ctx.bundle) return html;
         const packs = Object.values(ctx.bundle).filter(chunk=>chunk.type==='chunk' && /^(en|de|ko)$/.test(chunk.name));
         const paths = Object.fromEntries(packs.map(chunk=>[chunk.name,'/'+chunk.fileName]));
-        return html.replace('<head>', `<head><script>
+        const entry = Object.values(ctx.bundle).find(chunk=>chunk.type==='chunk' && chunk.isEntry);
+        if (!entry) throw Error('Missing portal entry');
+        return html.replace('<link rel="manifest"', `<link rel="modulepreload" href="/${entry.fileName}"><script>
           {const paths=${JSON.stringify(paths)};
           let lang='en';
-          try {const saved=JSON.parse(localStorage.getItem('thiepn_hub_v1_state'))?.preferences?.locale;
-            if(saved==='ko'||saved==='de')lang=saved;}catch{}
+          try {
+            const raw=localStorage.getItem('thiepn_hub_v1_state');
+            window.__hubStart={raw};
+            const saved=window.__hubStart.saved=JSON.parse(raw);
+            const prefs=saved?.preferences;
+            if(prefs?.locale==='ko'||prefs?.locale==='de')lang=prefs.locale;
+            document.documentElement.lang=lang;
+            if(prefs?.theme==='dark'||(prefs?.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
+          }catch{}
           const link=document.createElement('link');
           link.rel='modulepreload';link.href=paths[lang];document.head.append(link);}
-        </script>`);
+        </script><link rel="manifest"`);
       }
     },
     load(id) {

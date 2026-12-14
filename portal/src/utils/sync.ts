@@ -1,3 +1,4 @@
+import { LIVE_CACHE_KEY } from './browserStorage';
 import type { HubState } from '../types/hub';
 import { HUB_STORAGE_KEY } from './store';
 import { validateHubBackupJson } from './validation';
@@ -5,7 +6,7 @@ import { validateHubBackupJson } from './validation';
 export type CrossTabWriteResult =
   | { status: 'saved'; serialized: string }
   | { status: 'conflict'; externalSerialized: string; externalState: HubState }
-  | { status: 'error' };
+  | { status: 'error'; quota?: boolean };
 
 /**
  * Checks whether localStorage was modified by another tab since this tab's last
@@ -15,31 +16,38 @@ export type CrossTabWriteResult =
 export function reconcileCrossTabWrite(params: {
   nextState: HubState;
   lastKnownSerialized: string | null;
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
   force?: boolean;
 }): CrossTabWriteResult {
   const { nextState, lastKnownSerialized, storage, force = false } = params;
   if (!storage) return { status: 'error' };
 
-  try {
-    const nextSerialized = JSON.stringify(nextState);
-    if (!force && lastKnownSerialized !== null) {
-      const currentRaw = storage.getItem(HUB_STORAGE_KEY);
-      if (currentRaw !== null && currentRaw !== lastKnownSerialized && currentRaw !== nextSerialized) {
-        const validated = validateHubBackupJson(currentRaw, { preserveRunningFocus: true });
-        if (validated.ok) {
-          return {
-            status: 'conflict',
-            externalSerialized: currentRaw,
-            externalState: validated.state,
-          };
+  let retried = false;
+  while (true) {
+    try {
+      const current = storage.getItem(HUB_STORAGE_KEY);
+      const serialized = JSON.stringify(nextState);
+      if (current === serialized) return { status: 'saved', serialized };
+      if (!force && current !== null && current !== lastKnownSerialized) {
+        const validated = validateHubBackupJson(current, { preserveRunningFocus: true });
+        if (!validated.ok) return { status: 'error' };
+        return { status: 'conflict', externalSerialized: current, externalState: validated.state };
+      }
+      storage.setItem(HUB_STORAGE_KEY, serialized);
+      return { status: 'saved', serialized };
+    } catch (error) {
+      if ((error as Error)?.name !== 'QuotaExceededError') return { status: 'error' };
+      // Only evict disposable responses. Recheck for concurrent edits before retrying.
+      try {
+        if (retried || !storage.removeItem || storage.getItem(LIVE_CACHE_KEY) === null) {
+          return { status: 'error', quota: true };
         }
+        storage.removeItem(LIVE_CACHE_KEY);
+        retried = true;
+      } catch {
+        return { status: 'error' };
       }
     }
-    storage.setItem(HUB_STORAGE_KEY, nextSerialized);
-    return { status: 'saved', serialized: nextSerialized };
-  } catch {
-    return { status: 'error' };
   }
 }
 

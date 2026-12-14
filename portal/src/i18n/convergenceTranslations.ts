@@ -130,6 +130,7 @@ export interface ConvergenceDictionary {
     payloadSizeLabel: string;
     backupExportedToast: string;
     storageQuotaError: string;
+    storageBlocked: string;
     generateCopyCode: string;
     copyLocalLink: string;
     codeCopiedToast: string;

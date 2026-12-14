@@ -3,18 +3,15 @@ import App from './App.tsx';
 import './index.css';
 
 import { loadLocale } from './i18n/load';
-import { HUB_STORAGE_KEY } from './utils/store';
+import { readStartup } from './startup';
 
-function savedLanguage() {
-  try {
-    const value = JSON.parse(localStorage.getItem(HUB_STORAGE_KEY) ?? 'null')?.preferences?.locale;
-    if (value === 'de' || value === 'ko') return value;
-  } catch { /* The Hub handles unavailable or corrupt storage. */ }
-  return 'en';
-}
-
-void loadLocale(savedLanguage()).catch(()=>loadLocale('en')).then(()=>{
-  createRoot(document.getElementById('root')!).render(<App />);
+const snapshot = readStartup();
+const language = snapshot.saved?.preferences?.locale;
+void loadLocale(language === 'de' || language === 'ko' ? language : 'en').catch(()=>loadLocale('en')).then(()=>{
+  const search = document.querySelector<HTMLInputElement>('#early-search');
+  const query = search && (search.value || search === document.activeElement) ? search.value : null;
+  createRoot(document.getElementById('root')!).render(<App snapshot={snapshot} query={query} />);
+  document.getElementById('early-hub')?.remove();
 });
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

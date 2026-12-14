@@ -1,3 +1,4 @@
+import { browserStorage } from '../utils/browserStorage';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -156,7 +157,7 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
 
   // Hydrate active document or new-document form from saved draft if one exists
   useEffect(() => {
-    const storage = typeof window !== 'undefined' ? window.localStorage : undefined;
+    const storage = browserStorage();
     if (showNewDocForm || !selectedDoc) {
       const savedNew = getDocumentDraft(NEW_DOC_DRAFT_ID, storage);
       if (savedNew && (savedNew.title || savedNew.content)) {
@@ -219,10 +220,10 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
           workspaceId: draftWorkspaceId,
           associatedAppId: draftAppId,
         },
-        window.localStorage
+        browserStorage()
       );
     } else {
-      clearDocumentDraft(targetDraftId, window.localStorage);
+      clearDocumentDraft(targetDraftId, browserStorage());
     }
   }, [
     tab,
@@ -251,7 +252,7 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
     if (typeof window !== 'undefined') {
       clearDocumentDraft(
         showNewDocForm || !selectedDoc ? NEW_DOC_DRAFT_ID : selectedDoc.id,
-        window.localStorage
+        browserStorage()
       );
     }
     if (selectedDoc && !showNewDocForm) {
@@ -1476,7 +1477,7 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
                       associatedAppId: draftAppId || undefined,
                     });
                     if (typeof window !== 'undefined') {
-                      clearDocumentDraft(NEW_DOC_DRAFT_ID, window.localStorage);
+                      clearDocumentDraft(NEW_DOC_DRAFT_ID, browserStorage());
                     }
                     setDraftTitle('');
                     setDraftContent('');
@@ -1823,7 +1824,7 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
                           associatedAppId: draftAppId || undefined,
                         });
                         if (typeof window !== 'undefined') {
-                          clearDocumentDraft(selectedDoc.id, window.localStorage);
+                          clearDocumentDraft(selectedDoc.id, browserStorage());
                         }
                         setRestoredDraftForId(null);
                       }}

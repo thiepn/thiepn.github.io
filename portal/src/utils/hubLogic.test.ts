@@ -1679,3 +1679,43 @@ test('Every list crosses former export caps intact or the entire code is refused
   assert.deepEqual([merged.externalSites.length,merged.customBoards.length,merged.customFeeds.length,merged.readLater.length,merged.mutedNewsKeywords.length],[121,41,31,51,51]);
   assert.throws(()=>encodeTransferCode({...p,mutedNewsKeywords:['한'.repeat(30000)]}),/64 KB/);
 });
+
+test('quota recovery reclaims only the live response cache and retries once', () => {
+  const cache = 'thiepn_portal_live_cache_v1';
+  const hub = 'thiepn_hub_v1_state';
+  const data = new Map([[cache, 'feed'], ['draft', 'keep'], [hub, 'previous']]);
+  let attempts = 0;
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    removeItem: (key: string) => data.delete(key),
+    setItem(key: string, value: string) {
+      attempts++;
+      if (data.has(cache)) throw new DOMException('full', 'QuotaExceededError');
+      data.set(key, value);
+    },
+  };
+  const nextState = createInitialHubState();
+  const result = reconcileCrossTabWrite({ nextState, storage, lastKnownSerialized: 'previous' });
+  assert.equal(result.status, 'saved');
+  assert.equal(attempts, 2);
+  assert.equal(data.get('draft'), 'keep');
+  assert.equal(data.get(hub), JSON.stringify(nextState));
+});
+
+test('storage denial and unrecoverable quota preserve existing state and report distinct failures', () => {
+  for (const name of ['SecurityError', 'QuotaExceededError']) {
+    const data = new Map([['thiepn_hub_v1_state', 'saved'], ['thiepn_portal_live_cache_v1', 'cache']]);
+    let attempts = 0;
+    const result = reconcileCrossTabWrite({
+      nextState: createInitialHubState(), lastKnownSerialized: 'saved',
+      storage: {
+        getItem: key => data.get(key) ?? null, removeItem: key => data.delete(key),
+        setItem() { attempts++; throw new DOMException('failed', name); },
+      },
+    });
+    assert.equal(result.status, 'error');
+    assert.equal(Boolean(result.quota), name === 'QuotaExceededError');
+    assert.equal(attempts, name === 'QuotaExceededError' ? 2 : 1);
+    assert.equal(data.get('thiepn_hub_v1_state'), 'saved');
+  }
+});

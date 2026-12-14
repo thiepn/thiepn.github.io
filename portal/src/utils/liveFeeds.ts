@@ -3,7 +3,7 @@ import { readResponseTextWithLimit } from './rssProxyGuard.ts';
 const useProxy = import.meta.env?.DEV || import.meta.env?.VITE_RSS_PROXY === 'true';
 import type { Locale, PortalWeatherLocation } from '../types/hub';
 
-const LIVE_CACHE_KEY = 'thiepn_portal_live_cache_v1';
+import { LIVE_CACHE_KEY } from './browserStorage';
 
 export interface LiveWeatherData {
   locationName: string;
@@ -65,7 +65,9 @@ function writeCache(updater: (prev: LiveCacheStore) => LiveCacheStore): void {
   if (typeof window === 'undefined') return;
   try {
     const next = updater(readCache());
-    window.localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(next));
+    const value = JSON.stringify(next);
+    // Keep disposable responses from crowding out documents and preferences.
+    if (value.length <= 128 * 1024) window.localStorage.setItem(LIVE_CACHE_KEY, value);
   } catch {
     // Cache is strictly non-essential; ignore quota errors
   }

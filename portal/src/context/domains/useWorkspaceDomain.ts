@@ -1,3 +1,4 @@
+import { browserStorage } from '../../utils/browserStorage';
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { getPublicApps } from '../../data/registry';
 import { PRODUCTIVITY_TRANSLATIONS } from '../../i18n/productivityTranslations';
@@ -466,7 +467,7 @@ export function useWorkspaceDomain({
         });
       }
       if (typeof window !== 'undefined') {
-        clearDocumentDraft(id, window.localStorage);
+        clearDocumentDraft(id, browserStorage());
       }
       setActiveDocumentId((curr) => (curr === id ? null : curr));
     },

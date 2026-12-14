@@ -354,9 +354,9 @@ function HubShell() {
   );
 }
 
-export default function App() {
+export default function App(props: Pick<React.ComponentProps<typeof HubProvider>, 'snapshot' | 'query'>) {
   return (
-    <HubProvider>
+    <HubProvider {...props}>
       <HubShell />
     </HubProvider>
   );
