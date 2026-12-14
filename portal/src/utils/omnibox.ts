@@ -214,7 +214,7 @@ export function parseSiteBangQuery(
   const token = match[1].toLowerCase();
   const rest = (match[2] ?? '').trim();
   const allBangs = collectSiteBangs(sites, locale);
-  const found = allBangs.find((b) => b.bang === token);
+  const found = allBangs.find((b) => b.bang === token) ?? allBangs.find((b) => b.label.toLowerCase() === token);
   if (!found) return null;
 
   const url = rest
@@ -339,7 +339,7 @@ export function evaluateOmniboxInlineUtility(
   }
 
   // 5. Inline Math Calculation
-  const calc = tryInlineCalculation(trimmed);
+  const calc = tryInlineCalculation(trimmed.replace(/^=\s*/, ''));
   if (calc) {
     return {
       kind: 'calc',

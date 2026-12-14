@@ -44,11 +44,7 @@ import {
   parseSmartCaptureQuery,
   type SmartCaptureIntent,
 } from '../utils/productivity';
-import {
-  isHighConfidenceLocalMatch,
-  searchHub,
-  type SearchResultItem,
-} from '../utils/search';
+import type { SearchResultItem } from '../utils/search';
 
 interface UnifiedOmniboxProps {
   variant: 'hero' | 'modal';
@@ -158,7 +154,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
 
   // Fetch cached/live ECB EUR rates once when user types currency-like tokens
   useEffect(() => {
-    if (!query || !/[a-zA-Z]{3}/.test(query)) return;
+    if (!/^\d+(?:[.,]\d+)?\s*[a-z]{3}\s+(?:to|in|->|=>)\s+[a-z]{3}$/i.test(query.trim())) return;
     if (fxData || !isOnline) return;
     fetchExchangeRates('EUR')
       .then((res) => setFxData(res))
@@ -226,6 +222,25 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     [query, effectiveSites, locale]
   );
 
+  const text = query.trim();
+  const scoped = (/^[>!#:]/.test(text) && !bangMatch) || /^(resume|weiter|이어하기)$/i.test(text);
+  const localOnly = scoped || /^[@=+]/.test(text);
+  const [engine, setEngine] = useState<typeof import('../utils/search')>();
+  const [failed, setFailed] = useState(false);
+  const pending = useRef<{query: string; alternate: boolean} | null>(null);
+  const active = isModal ? commandOpen : focused;
+  useEffect(() => {
+    if (!active || engine) return;
+    let cancelled = false;
+    setFailed(false);
+    import('../utils/search').then(module => {
+      if (!cancelled) setEngine(module);
+    }).catch(() => {
+      if (!cancelled) setFailed(true);
+    });
+    return () => { cancelled = true; };
+  }, [active, engine]);
+
   const inlineAnswer = useMemo(
     () =>
       evaluateOmniboxInlineUtility(query, {
@@ -236,28 +251,24 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
   );
 
   const directUrl = useMemo(
-    () => (bangMatch ? null : detectDirectUrl(query)),
-    [query, bangMatch]
+    () => (scoped || bangMatch ? null : detectDirectUrl(query)),
+    [query, bangMatch, scoped]
   );
 
   const smartIntent = useMemo(
-    () => (bangMatch || directUrl || inlineAnswer ? null : parseSmartCaptureQuery(query)),
-    [query, bangMatch, directUrl, inlineAnswer]
+    () => (scoped || bangMatch || directUrl || inlineAnswer ? null : parseSmartCaptureQuery(query)),
+    [query, bangMatch, directUrl, inlineAnswer, scoped]
   );
 
   const localResults = useMemo(() => {
-    if (bangMatch) return [];
+    if (!engine || bangMatch || /^[@=]/.test(text)) return [];
     const mergedState =
       (state.externalSites ?? []).length > 0
         ? state
         : { ...state, externalSites: effectiveSites };
-    return searchHub(query, mergedState, locale, {
-      provider: portalPrefs.searchProvider,
-      includeWebSearch: false,
-    })
-      .filter((item) => item.kind !== 'calc' && item.action.type !== 'direct_url')
+    return engine.searchOmnibox(query, mergedState, locale)
       .slice(0, isModal ? 10 : 7);
-  }, [state, effectiveSites, query, locale, portalPrefs.searchProvider, bangMatch, isModal]);
+  }, [state, effectiveSites, query, locale, engine, text, bangMatch, isModal]);
 
   const matchingBangSuggestions = useMemo(() => {
     const trimmed = query.trim();
@@ -284,6 +295,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
   const enterMode: OmniboxEnterBehavior = portalPrefs.omniboxEnterBehavior ?? 'smart';
 
   const closeOverlay = () => {
+    pending.current = null;
     setFocused(false);
     if (isModal) setCommandOpen(false);
   };
@@ -420,7 +432,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
       ? localResults[selectedIndex]
       : undefined;
   const isHighConfLocal = Boolean(
-    query.trim() && activeLocal && isHighConfidenceLocalMatch(query.trim(), activeLocal)
+    query.trim() && activeLocal && engine?.isHighConfidenceLocalMatch(query.trim(), activeLocal)
   );
   const hasPrimaryDirectAction = Boolean(
     (bangMatch && bangMatch.query) || directUrl || inlineAnswer || smartIntent
@@ -429,7 +441,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     query.trim() &&
       !hasPrimaryDirectAction &&
       activeLocal &&
-      (userNavigatedList || (enterMode === 'smart' && isHighConfLocal))
+      ((scoped && text.length > 1) || userNavigatedList || (!scoped && enterMode === 'smart' && isHighConfLocal))
   );
   const willEnterRunWeb = Boolean(
     query.trim() && !hasPrimaryDirectAction && !willEnterRunLocal
@@ -445,6 +457,19 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
 
   const executePrimarySubmit = (useAlternateAction = false) => {
     const trimmed = query.trim();
+    if (!engine && !hasPrimaryDirectAction && active) {
+      pending.current = {query, alternate: useAlternateAction};
+      return;
+    }
+    if (userNavigatedList && activeLocal && !useAlternateAction) {
+      executeLocalResult(activeLocal);
+      return;
+    }
+    if (scoped) {
+      if (activeLocal && (text.length > 1 || userNavigatedList)) executeLocalResult(activeLocal);
+      return;
+    }
+    if ((localOnly || bangMatch) && !hasPrimaryDirectAction) return;
     if (!trimmed) {
       if (localResults[selectedIndex]) {
         executeLocalResult(localResults[selectedIndex]);
@@ -457,7 +482,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     // Shift+Enter executes the alternate behavior:
     // - In Smart-first mode: always search the web
     // - In Web-search mode: execute top local/smart match if available
-    if (useAlternateAction) {
+    if (useAlternateAction && !localOnly && !smartIntent && !bangMatch) {
       if (enterMode === 'smart') {
         runWebSearch(trimmed);
         return;
@@ -545,7 +570,21 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     runWebSearch(trimmed);
   };
 
+  useEffect(() => {
+    const next = pending.current;
+    if (!active || failed || next?.query !== query) pending.current = null;
+    else if (engine && next) {
+      pending.current = null;
+      executePrimarySubmit(next.alternate);
+    }
+  }, [engine, active, query, failed]);
+
+  useEffect(() => {
+    if (userNavigatedList) containerRef.current?.querySelector('[data-selected=true]')?.scrollIntoView({block:'nearest'});
+  }, [selectedIndex, userNavigatedList]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (localResults.length > 0) {
@@ -683,6 +722,19 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
 
     return (
       <div className="divide-y divide-[#E2E6ED] dark:divide-[#262F3D] max-h-[62vh] overflow-y-auto">
+        {!text && <div className="flex flex-wrap gap-2 p-3 text-xs">
+          {[
+            ['>', dict.command.groupCommands], ['!', dict.command.groupWorkspaces],
+            ['#', locale === 'ko' ? '태그' : 'Tags'], [':', ({en:'Local',de:'Lokal',ko:'로컬'})[locale]],
+            ['resume', pt.ultimate.continueStripTitle],
+          ].map(([key,label]) => <button type="button" key={key}
+            className="rounded-lg border border-slate-400/40 px-2 py-1 hover:text-blue-500"
+            onClick={() => {setQuery(key); inputRef.current?.focus();}}>
+            <strong>{key}</strong> {label}
+          </button>)}
+        </div>}
+        {failed && <div role="alert" className="p-3 text-sm">{({en:'Search unavailable. Reopen to retry.',de:'Suche nicht verfügbar. Zum Wiederholen erneut öffnen.',ko:'검색을 사용할 수 없습니다. 다시 열어 주세요.'})[locale]}</div>}
+        {engine && scoped && !localResults.length && <div role="status" className="p-3 text-sm">{dict.command.noResults}</div>}
         {renderInlineAnswerBanner()}
 
         {/* Smart Natural-Language Productivity Capture */}
@@ -875,6 +927,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
               return (
                 <button
                   key={item.id}
+                  data-selected={idx === selectedIndex && userNavigatedList}
                   type="button"
                   onClick={() => executeLocalResult(item)}
                   className={`w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
@@ -935,7 +988,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
         )}
 
         {/* Web Search action row */}
-        {query.trim() && !bangMatch && (
+        {query.trim() && !bangMatch && !localOnly && !smartIntent && (
           <a
             href={webUrl}
             target={openNewTab ? '_blank' : '_self'}
@@ -1017,7 +1070,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
         </div>
       </div>
       <span className="font-mono shrink-0 hidden sm:inline">
-        ↑↓ · {enterMode === 'smart' ? ct.omnibox.shiftEnterWebHint : ct.omnibox.shiftEnterSmartHint} · Esc
+        ↑↓ · {localOnly || smartIntent ? 'Enter' : enterMode === 'smart' ? ct.omnibox.shiftEnterWebHint : ct.omnibox.shiftEnterSmartHint} · Esc
       </span>
     </div>
   );
@@ -1026,6 +1079,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     return (
       <div
         className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-[#0F172A]/45 dark:bg-black/65 backdrop-blur-[2px]"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={dict.nav.command}

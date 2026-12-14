@@ -5,6 +5,30 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH}
 const origin = process.env.PORTAL_TEST_ORIGIN ?? 'http://localhost:4195';
 assert(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
 try {
+  // Delay ranking until after Enter. Never fall through to a web search.
+  {
+    const context = await browser.newContext({serviceWorkers:'block'});
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    let release;
+    const ready = new Promise(resolve=>{ release=resolve; });
+    await page.route('**/portal-assets/search-*.js', async route=>{
+      await ready;
+      await route.continue();
+    });
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    const input = page.locator('#portal-hero-omnibox');
+    const requested = page.waitForRequest('**/portal-assets/search-*.js');
+    try {
+      await input.fill('> dark');
+      await requested;
+      await input.press('Enter');
+    } finally { release(); }
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    assert.equal(context.pages().length,1);
+    await context.close();
+    console.log('Delayed command preserved');
+  }
   // Pause the entry to exercise real interactions before the full launcher mounts.
   {
     const context = await browser.newContext({serviceWorkers:'block'});
@@ -71,6 +95,12 @@ try {
     if(width===390) {
       await page.getByRole('button',{name:'Search web, @bangs, calc, apps...'}).click();
       const search=page.getByRole('dialog').locator('input').first();
+      await search.fill('> dark');
+      await page.getByRole('dialog').getByText(/Appearance: Dark/i).first().waitFor();
+      await search.press('ArrowDown');
+      await search.press('Enter');
+      await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+      await page.getByRole('button',{name:'Search web, @bangs, calc, apps...'}).click();
       await search.fill('Notes');
       await page.getByRole('dialog').getByText('Notes',{exact:true}).first().waitFor();
       await search.press('Escape');
@@ -100,6 +130,17 @@ try {
     const response=await cold.goto(origin,{waitUntil:'domcontentloaded'});
     assert(response.ok() && response.fromServiceWorker());
     await cold.locator('#hub-main').waitFor({timeout:10000});
+    const box = cold.locator('#portal-hero-omnibox');
+    if (width === 1280) {
+      await box.fill('#missingprivate123');
+      await cold.getByText(/No matching applications, sites/).waitFor({timeout:5000});
+      await box.press('Enter');
+      await box.press('Shift+Enter');
+      assert.equal(context.pages().length,1);
+      assert.equal(cold.url(),origin+'/');
+      await box.fill('= 125 * 1.08');
+      await cold.getByText('= 135',{exact:true}).waitFor({timeout:5000});
+    }
     assert.deepEqual(errors,[]);
     console.log(width,'offline portal ready');
     await context.close();

@@ -533,3 +533,53 @@ export function searchHub(
 
   return results.sort((a, b) => b.score - a.score);
 }
+
+// Scopes reuse the same result actions and visibility rules as ordinary search.
+// Never replay arbitrary URLs from history or read the account database here.
+export function searchOmnibox(raw: string, state: HubState, locale: Locale): SearchResultItem[] {
+  const q = raw.trim();
+  const local = (text: string, category: SearchCategoryId = 'all') =>
+    searchHub(text, state, locale, { category, includeWebSearch: false })
+      .filter(item => item.kind !== 'calc' && item.action.type !== 'direct_url');
+  const term = q.slice(1).trim().toLowerCase();
+  if (q.startsWith('>')) {
+    return local(term).filter(item =>
+      (item.kind === 'page' || item.kind === 'command') &&
+      !item.id.startsWith('cmd-quick-'));
+  }
+  if (q.startsWith('!')) {
+    return local(term, 'personal').filter(item => item.kind === 'workspace');
+  }
+  if (q.startsWith('#')) {
+    const ids = new Set<string>();
+    for (const [prefix, records] of [
+      ['doc', state.localDocuments], ['site', state.externalSites], ['tsk', state.plannerTasks],
+    ] as const) {
+      for (const record of records) {
+        if (record.tags?.some(tag => tag.toLowerCase().replace(/^#/, '').startsWith(term))) {
+          ids.add(prefix + '-' + record.id);
+        }
+      }
+    }
+    return local('', 'personal').filter(item => ids.has(item.id));
+  }
+  if (q.startsWith(':')) {
+    return local(term, 'personal').filter(item => item.kind !== 'command');
+  }
+  if (/^(resume|weiter|이어하기)$/i.test(q)) {
+    const history = state.activityHistory.filter(event =>
+      !state.activeWorkspaceId || !event.workspaceId || event.workspaceId === state.activeWorkspaceId);
+    const recent = new Map<string, number>();
+    for (const event of history) {
+      if (event.appId && !recent.has(event.appId)) recent.set(event.appId, Date.parse(event.timestamp));
+    }
+    const docs = new Map(state.localDocuments.filter(doc =>
+      !state.activeWorkspaceId || !doc.workspaceId || doc.workspaceId === state.activeWorkspaceId
+    ).map(doc => ['doc-' + doc.id, Date.parse(doc.updatedAt)]));
+    return [...local('', 'apps'), ...local('', 'personal')].flatMap(item => {
+      const score = item.kind === 'app' && item.appId ? recent.get(item.appId) : docs.get(item.id);
+      return score && Number.isFinite(score) ? [{ ...item, score }] : [];
+    }).sort((a,b) => b.score - a.score);
+  }
+  return local(q);
+}

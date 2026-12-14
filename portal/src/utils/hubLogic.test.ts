@@ -25,7 +25,7 @@ import {
   computeResurfaceItems,
   hasReturningUserData,
 } from './intelligence';
-import { isHighConfidenceLocalMatch, scoreFuzzyMatch, searchHub } from './search';
+import { isHighConfidenceLocalMatch, scoreFuzzyMatch, searchHub, searchOmnibox } from './search';
 import { TRANSLATIONS } from '../i18n/translations';
 import { PORTAL_TRANSLATIONS } from '../i18n/portalTranslations';
 import { PRODUCTIVITY_TRANSLATIONS } from '../i18n/productivityTranslations';
@@ -1718,4 +1718,36 @@ test('storage denial and unrecoverable quota preserve existing state and report 
     assert.equal(attempts, name === 'QuotaExceededError' ? 2 : 1);
     assert.equal(data.get('thiepn_hub_v1_state'), 'saved');
   }
+});
+
+test('universal commands and local scopes exclude unrelated actions', () => {
+  const state = createInitialHubState();
+  state.workspaces = [createWorkspaceRecord('Work', 'research', 'Projects', ['notes'])];
+  state.localDocuments = [{...createLocalDocumentRecord({title:'Budget',content:'private'}),tags:['Research']}];
+  const task = {...createPlannerTaskRecord({title:'Call',priority:'medium'}), tags:['research']};
+  state.plannerTasks = [task, {...task, id:'done', completed:true}];
+  const find = (q: string) => searchOmnibox(q,state,'en');
+  assert.equal(find('!work')[0]?.action.type,'switch_workspace');
+  assert.deepEqual(find('#res').map(r=>r.kind).sort(),['document','task']);
+  assert.deepEqual(find(':Budget').map(r=>r.kind),['document']);
+  assert.deepEqual(find('> dark')[0]?.action,{type:'set_theme',theme:'dark'});
+  assert.equal(searchOmnibox('> dunkel',state,'de')[0]?.id,'cmd-theme-dark');
+  assert.equal(searchOmnibox('> 다크',state,'ko')[0]?.id,'cmd-theme-dark');
+  for (const prefix of ['!', '#', ':', '>']) assert.deepEqual(find(prefix+'zzzzzzz'),[]);
+});
+
+test('resume deduplicates launches and ignores unknown apps and unrelated workspaces', () => {
+  let state = createInitialHubState();
+  for (const appId of ['notes','notes','unknown']) {
+    state = recordActivity(state,{kind:'app_launch', title:appId, appId});
+  }
+  state.activeWorkspaceId='work';
+  state.localDocuments=[createLocalDocumentRecord({title:'Other',content:'private',workspaceId:'other'})];
+  assert.deepEqual(searchOmnibox('resume',state,'en').map(r=>r.id),['app-notes']);
+});
+
+test('explicit math and named site searches preserve existing shortcuts', () => {
+  assert.equal(evaluateOmniboxInlineUtility('= 125 * 1.08')?.primary,'= 135');
+  assert.equal(parseSiteBangQuery('@youtube piano',[],'en')?.url,
+    parseSiteBangQuery('@yt piano',[],'en')?.url);
 });
