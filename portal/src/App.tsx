@@ -287,7 +287,7 @@ function HubShell() {
         </Suspense>
       </main>
       <footer className="flex flex-wrap justify-center gap-4 text-sm py-4 mb-20 md:mb-0">
-        <a href="/home/">{{en:'Synced workspace',de:'Synchronisierter Arbeitsbereich',ko:'동기화 작업 공간'}[locale]}</a>
+        <a href="/?desk">{{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]}</a>
         <a href="/home/documents/">{{en:'Workspace documents',de:'Dokumente im Arbeitsbereich',ko:'작업 공간 문서'}[locale]}</a>
         <a href="/apps/">Apps</a><a href="/about/">THIEPN</a>
         <a href="/privacy/">{{en:'Privacy',de:'Datenschutz',ko:'개인정보'}[locale]}</a>

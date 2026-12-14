@@ -98,7 +98,7 @@ function quickPlan(w:Widget,state:WorkspaceState):string {
 function ownerHandoffs(w:Widget,apps:readonly AppShortcut[]):string {
     const ids=Array.isArray(w.config.ownerSources)?w.config.ownerSources:['notes','library','tms60'];
     const choices=[{id:'notes',slug:'notes',label:'Notes',route:'/home/connections/',detail:'Account grant for titles · no per-note deep link'},
-        {id:'library',slug:'thiepn-library',label:'Library',route:'/home/#reading',detail:'Device consent · reading pilot on /home/'},
+        {id:'library',slug:'thiepn-library',label:'Library',route:'/home/#reading',detail:'Device consent · reading connection'},
         {id:'tms60',slug:'tms60',label:'TMS60',route:'/home/connections/',detail:'Translation-specific consent for references'}];
     const shown=choices.filter(c=>ids.includes(c.id));
     return `<div class="ws-widget-utility ws-widget-owner">

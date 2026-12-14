@@ -76,6 +76,7 @@ if (['device-reading-pilot','account-sync'].includes(status.profile)) {
   assert(!/data-private-(?:notes|tms|capture)|data-integrated-workflows/.test(home), 'Managed integration leaked into device pilot');
   files.add('reading-pilot.json');
 }
+assert(home.includes("location.replace(") && home.includes('/?desk'), 'Legacy homepage must resolve to My Desk');
 assert(home.includes('data-workspace'), 'Adaptive workspace shell is missing');
 assert(!home.includes('data-hub-item'), 'Home must not render the entire Apps catalogue');
 for (const shell of [home]) {

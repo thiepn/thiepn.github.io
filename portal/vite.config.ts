@@ -14,12 +14,18 @@ export default defineConfig({
       order:'post',
       handler(html,ctx) {
         if (!ctx.bundle) return html;
-        const packs = Object.values(ctx.bundle).filter(chunk=>chunk.type==='chunk' && /^(en|de|ko)$/.test(chunk.name));
+        const packs = Object.values(ctx.bundle).filter(chunk=>chunk.type==='chunk' && /^(en|de|ko|launcher|desk)$/.test(chunk.name));
         const paths = Object.fromEntries(packs.map(chunk=>[chunk.name,'/'+chunk.fileName]));
         const entry = Object.values(ctx.bundle).find(chunk=>chunk.type==='chunk' && chunk.isEntry);
         if (!entry) throw Error('Missing portal entry');
         return html.replace('<link rel="manifest"', `<link rel="modulepreload" href="/${entry.fileName}"><script>
           {const paths=${JSON.stringify(paths)};
+          const preload=href=>{const link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)};
+          if(location.pathname==='/'&&/^\\?(desk|mode=(today|focus))$/.test(location.search)){
+            preload(paths.desk);
+            document.documentElement.dataset.desk='true';
+          }else{
+          preload(paths.launcher);
           let lang='en';
           try {
             const raw=localStorage.getItem('thiepn_hub_v1_state');
@@ -30,8 +36,7 @@ export default defineConfig({
             document.documentElement.lang=lang;
             if(prefs?.theme==='dark'||(prefs?.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
           }catch{}
-          const link=document.createElement('link');
-          link.rel='modulepreload';link.href=paths[lang];document.head.append(link);}
+          preload(paths[lang]);}}
         </script><link rel="manifest"`);
       }
     },
@@ -56,5 +61,5 @@ export default defineConfig({
       {find: 'react', replacement: 'preact/compat'},
     ],
   },
-  build: { assetsDir: 'portal-assets' },
+  build: { modulePreload: false, assetsDir: 'portal-assets' },
 });

@@ -89,6 +89,7 @@ test('Apps route, Home privacy, and no-JavaScript launchers', async ({ browser, 
 for (const route of ['/home/', '/search/']) for (const theme of ['light', 'dark'] as const) {
   test(`H1 accessibility ${route} ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: theme }); await page.goto(route);
+    if (route === '/home/') await page.locator('[data-workspace]').waitFor();
     await page.addScriptTag({ path: process.env.AXE_PATH || '/tmp/audit-tools/node_modules/axe-core/axe.min.js' });
     const audit = async () => page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
     expect((await audit()).violations.map((v: any) => ({ id: v.id, nodes: v.nodes.map((n: any) => n.target) }))).toEqual([]);

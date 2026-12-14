@@ -272,6 +272,9 @@ export function TopBar() {
             <Settings className="w-3.5 h-3.5 text-[#475569] dark:text-[#94A3B8]" aria-hidden="true" />
             <span>{pt.ultimate.accountSettingsLink}</span>
           </button>
+          <a href="/?desk" className="block px-2.5 py-2 text-xs font-medium text-[#1D4ED8] dark:text-[#93C5FD] hover:underline">
+            {{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]} →
+          </a>
           <div className="px-2.5 pt-1.5 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
             {pt.daily.guestStatus}
           </div>

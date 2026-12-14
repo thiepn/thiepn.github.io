@@ -82,6 +82,7 @@ export async function prepareAccountNavigation() {
   await Promise.all(work);
 }
 function returnTo(): string {
+  if (location.pathname === '/' && document.querySelector('[data-workspace]')) return '/?desk';
   const paths = ['/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'];
   return paths.includes(location.pathname) ? location.pathname : '/';
 }
@@ -263,7 +264,7 @@ export async function setupHubAccount(root: HTMLElement, publish: (identity: Hub
       if (activeIdentity.status === 'signed-in') {
         await durable.flush();
         const target = sessionStorage.getItem(RETURN) ?? '/'; sessionStorage.removeItem(RETURN);
-        location.replace(['/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'].includes(target) ? target : '/');
+        location.replace(['/', '/?desk', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'].includes(target) ? target : '/');
       }
     } else {
       // Guest-first: Account discovery runs in the background; private owner

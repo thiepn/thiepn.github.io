@@ -36,10 +36,10 @@ async function fixture(page: Page) {
     if (fs.existsSync(file)) return route.fulfill({ path: file, contentType: mime(file) });
     return route.fulfill({ status: 404, body: 'Fictional fixture: unavailable' });
   });
-  await page.goto(HUB+'/home/');
+  await page.goto(HUB+'/home/#reading');
   // Account discovery changes identity once; wait before opening a private dialog.
   await expect(page.locator('[data-workspace-status]')).toContainText('saved locally');
-  await page.locator('.ws-topbar [data-action=account]').click();
+  await expect(page.locator('[data-account-dialog]')).toBeVisible();
   await expect(page.locator('[data-private-library]')).toBeVisible();
   return { calls, hold: () => { hold = true; }, release: () => { hold = false; release(); } };
 }
@@ -105,7 +105,10 @@ test('Hide Home clears results; Show Home and reload do not restore them', async
   await fixture(page); await seed(page); await connect(page);
   await page.getByRole('button',{name:'Hide personal content',exact:true}).click(); await expect(page.locator('[data-library-items]')).toBeEmpty();
   await page.getByRole('button',{name:'Show personal content',exact:true}).click(); await expect(page.locator('[data-library-items]')).toBeEmpty();
-  await page.reload(); await expect(page.locator('[data-library-items]')).toBeEmpty(); await expect(page.locator('iframe')).toHaveCount(0);
+  await page.reload(); await expect(page).toHaveURL(HUB+'/?desk');
+  await expect(page.locator('[data-workspace]')).toBeVisible();
+  await expect(page.locator('[data-library-items]')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(book.title); await expect(page.locator('iframe')).toHaveCount(0);
 });
 test('Hide Home while the owner is loading cancels late connection', async ({page}) => {
   const f = await fixture(page); await seed(page); f.hold(); await page.getByRole('button',{name:'Connect this browser',exact:true}).click();
@@ -192,9 +195,11 @@ test('leaving Home removes the Library host and clears its private snapshot', as
   await page.locator('.ws-nav a[href="/apps/"]').click();
   await expect(page).toHaveURL(HUB+'/apps/');
   await expect(page.locator('[data-reading-shell], iframe[src*="/library/hub/bridge"]')).toHaveCount(0);
-  await page.locator('.ws-nav a[href="/home/"]').click();
-  await expect(page).toHaveURL(HUB+'/home/');
+  await page.locator('.ws-nav a[href="/?desk"]').click();
+  await expect(page).toHaveURL(HUB+'/?desk');
   await page.locator('.ws-topbar [data-action=account]').click();
+  await page.getByRole('link',{name:'Open reading connection'}).click();
+  await expect(page).toHaveURL(HUB+'/home/');
   await expect(page.locator('[data-private-library]')).toBeVisible();
   await expect(page.locator('[data-library-items]')).toBeEmpty();
 });

@@ -69,6 +69,13 @@ const structuredData = noindex ? null : serializeStructuredData(buildStructuredG
 <!doctype html>
 <html lang="en" data-portal={portal ? 'true' : undefined} data-workspace-page={workspace ? 'true' : undefined}>
   <head>
+    {pathname === '/home/' && <script is:inline>
+      // Only the consented Library bridge needs the exact legacy host.
+      if (location.hash !== '#reading') {
+        const mode = new URLSearchParams(location.search).get('mode');
+        location.replace(mode === 'today' || mode === 'focus' ? '/?mode=' + mode : '/?desk');
+      }
+    </script>}
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#F7F7F2" />

@@ -7,13 +7,6 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="canonical" href="https://thiepn.dev/" />
     <meta name="robots" content="noindex,nofollow" />
-    <script>
-      if (location.pathname === '/') {
-        const mode = new URLSearchParams(location.search).get('mode');
-        if (mode === 'focus' || mode === 'today') location.replace('/home/?mode=' + mode);
-        else if (location.hash === '#reading') location.replace('/home/#reading');
-      }
-    </script>
     <title>THIEPN — Internet Portal, App Gateway &amp; Personal Start Page</title>
     <meta
       name="description"
@@ -58,6 +51,7 @@
     </div>
     <script>
       {const input=document.getElementById('early-search'),lang=document.documentElement.lang;
+      if(document.documentElement.dataset.desk)input.hidden=true;
       input.placeholder=lang==='ko'?'검색':lang==='de'?'Suchen':'Search';
       input.setAttribute('aria-label',input.placeholder);
       if(lang==='ko')input.nextElementSibling.textContent='앱';}

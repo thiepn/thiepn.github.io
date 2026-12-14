@@ -86,7 +86,7 @@ export function findPalette(options:PaletteOptions):PaletteResults {
     ['task-today','Today and overdue','Open Hub tasks due now','/home/tasks/?filter=today',''],
     ['task-upcoming','Upcoming tasks','Open future Hub task deadlines','/home/tasks/?filter=upcoming',''],
     ['open-calendar','Open calendar','View Hub-local events and external import panel','/home/calendar/',''],
-    ['open-workspace','Open Home','Return to personal dashboard','/',''],
+    ['open-workspace','Open workspace','Return to My Desk','/?desk',''],
     ['open-apps','Browse apps','Reviewed THIEPN app directory','/apps/',''],
     ['open-connections','App connections','Grant access using existing owner applications','/home/connections/',''],
     ['open-settings','Workspace settings','Privacy, layout and backups','/home/settings/','']

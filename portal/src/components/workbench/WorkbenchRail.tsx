@@ -18,6 +18,7 @@ import { AppIcon } from '../AppIcon';
 export function WorkbenchRail() {
   const {
     state,
+    locale,
     dict,
     navigate,
     launchApp,
@@ -93,6 +94,20 @@ export function WorkbenchRail() {
       aria-label={dict.hub.workbenchRailLabel}
       className="w-full lg:w-[308px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] divide-y divide-[#E2E6ED] dark:divide-[#242C3D]"
     >
+      <nav className="p-5 space-y-3" aria-label="THIEPN Account">
+        <a href="/?desk" className="flex items-center justify-between font-semibold text-sm text-[#2563EB] dark:text-[#93C5FD]">
+          {{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]} <span aria-hidden="true">→</span>
+        </a>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+          {([
+            ['tasks','Tasks','Aufgaben','할 일'], ['calendar','Calendar','Kalender','캘린더'],
+            ['trackers','Trackers','Tracker','트래커'], ['documents','Documents','Dokumente','문서'],
+            ['connections','Connections','Verbindungen','연결'], ['settings','Sync & backups','Sync & Backups','동기화 및 백업'],
+          ] as const).map(([path,en,de,ko])=>(
+            <a key={path} href={`/home/${path}/`} className="hover:underline">{{en,de,ko}[locale]}</a>
+          ))}
+        </div>
+      </nav>
       {/* 1. Inline Focus Chronometer */}
       <section className="p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">

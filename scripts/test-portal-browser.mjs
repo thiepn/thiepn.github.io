@@ -90,7 +90,7 @@ try {
       }
       await page.goto(origin+'/?mode=focus',{waitUntil:'domcontentloaded'});
       await page.locator('[data-workspace]').waitFor();
-      assert.equal(new URL(page.url()).pathname,'/home/');
+      assert.equal(page.url(),origin+'/?mode=focus');
       await page.goto(origin+'/apps/',{waitUntil:'domcontentloaded'});
       assert.equal(await page.locator('[data-hub-slug]').count(),14);
     }

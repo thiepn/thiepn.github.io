@@ -25,7 +25,7 @@ export function setShortcuts(workspace:Workspace,widgetId:string,ids:string[],li
 export function toggleShortcut(workspace:Workspace,id:string):boolean {
  const launch=resolveLaunch(id);if(!launch)throw new Error('This app is unavailable.');
  const widget=workspace.widgets.find(w=>w.type==='app-shortcuts');
- if(!widget)throw new Error('Add an App shortcuts widget on Home first.');
+ if(!widget)throw new Error('Add an App shortcuts widget in your workspace first.');
  const ids=shortcutIds(widget).map(id=>resolveLaunch(id)?.id??id);
  const pinned=ids.includes(launch.id);
  setShortcuts(workspace,widget.id,pinned?ids.filter(id=>id!==launch.id):[...ids,launch.id]);

@@ -80,11 +80,17 @@ function pageBudget(relativeHtml) {
   let variants = [[]];
   if(relativeHtml === 'index.html') {
     const names = fs.readdirSync(path.join(dist,'portal-assets'));
-    variants = ['en','de','ko'].map(locale=>{
-      const matches = names.filter(file=>file.startsWith(locale+'-') && file.endsWith('.js'));
-      if(matches.length!==1) fail('Missing or ambiguous locale chunk: '+locale);
-      return ['/portal-assets/'+matches[0]];
-    });
+    const chunk = name => {
+      const matches = names.filter(file=>file.startsWith(name+'-') && file.endsWith('.js'));
+      if (matches.length !== 1) fail('Missing or ambiguous startup chunk: '+name);
+      return '/portal-assets/'+matches[0];
+    };
+    variants = ['en','de','ko'].map(locale=>[chunk('launcher'),chunk(locale)]);
+    // The account workspace uses the same root router with its own Astro assets.
+    const deskHtml = fs.readFileSync(path.join(dist, 'home/index.html'), 'utf8');
+    const modules = Array.from(deskHtml.matchAll(/<script[^>]+src="(\/_astro\/[^"]+\.js)"/g), m=>m[1]);
+    if (!modules.length) fail('Account workspace modules missing');
+    variants.push([chunk('desk'), ...modules]);
   }
   const jsGzip = Math.max(...variants.map(extra=>startupGraph(text,relativeHtml,
     file=>fs.readFileSync(path.join(dist,file)),extra).bytes));

@@ -69,7 +69,7 @@ async function setup(root: HTMLElement) {
     let initialCalendarDate = calendarParams && safeNavigationDay(calendarParams.get('date')) ? calendarParams.get('date') : null;
     const initialReturnWeek = calendarParams && safeNavigationDay(calendarParams.get('return')) ? weekDays(calendarParams.get('return')!)[0]! : null;
     let initialCalendarRestorePending=true;
-    const openReading = location.hash === '#reading';
+    let openReading = location.pathname === '/home/' && location.hash === '#reading';
     if (view === 'apps') {
         // Catalogue filters are public. Keep them without retaining private search terms.
         const category = new URLSearchParams(location.search).get('category');
@@ -78,7 +78,7 @@ async function setup(root: HTMLElement) {
         history.replaceState(null, '', url.pathname + url.search);
     } else if(view==='home') {
         const mode=homeModeFromUrl==='focus'||homeModeFromUrl==='today'?homeModeFromUrl:null;
-        history.replaceState(null,'',location.pathname+(mode?'?mode='+mode:''));
+        history.replaceState(null,'',location.pathname+(mode?'?mode='+mode:location.pathname==='/'?'?desk':''));
     } else if (view === 'calendar') {
         // Only public navigation date/mode may survive reload; never source IDs, record text, or provider state.
         const query=new URLSearchParams();
@@ -389,7 +389,15 @@ async function setup(root: HTMLElement) {
         const control = root.querySelector<HTMLElement>('[data-connection-privacy]');
         if (control) control.textContent = privacyHeld || state?.preferences.hidden ? 'Show personal content' : 'Hide personal content';
     }
-    account.addEventListener('close', syncReadingPanels);
+    account.addEventListener('close', () => {
+        syncReadingPanels();
+        if (location.pathname === '/home/' && view === 'home') {
+            window.dispatchEvent(new Event('hub:leave-reading-host'));
+            readingShell?.replaceWith(readingLink);
+            history.replaceState(null, '', '/?desk');
+            committedUrl = '/?desk';
+        }
+    });
     let submitForm: ((data: FormData) => Promise<void> | void) | null = null;
     let observer: ResizeObserver | null = null;
     let formReturn: { element: HTMLElement; action: string; id: string; widget: string; epoch: number } | null = null;
@@ -765,7 +773,7 @@ async function setup(root: HTMLElement) {
                   || ({high:0,medium:1,low:2,none:3}[a.priority] - {high:0,medium:1,low:2,none:3}[b.priority])
                   || a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
             return `<section class="ws-task-center" aria-label="Task views">
-              <nav class="ws-unified-task-links" aria-label="Related Hub workflows"><a href="/home/">Today</a><a href="/home/?mode=focus">Focus</a><a href="/home/calendar/?mode=week">Week plan</a></nav>
+              <nav class="ws-unified-task-links" aria-label="Related Hub workflows"><a href="/?desk">Today</a><a href="/?mode=focus">Focus</a><a href="/home/calendar/?mode=week">Week plan</a></nav>
               <div class="ws-task-filter-list" role="group" aria-label="Task views">
                 ${TASK_FILTERS.map(f => `<button type="button" class="ws-task-filter-button ${taskFilter === f ? 'active' : ''}" aria-pressed="${taskFilter===f}" data-action="task-filter-set" data-id="${f}">${f==='today'?'Today + overdue':f==='inbox'?'Inbox':f==='upcoming'?'Upcoming':f==='completed'?'Completed':'All'} <strong>${f==='all'?state!.tasks.length:counts[f]}</strong></button>`).join('')}
               </div>
@@ -850,7 +858,7 @@ async function setup(root: HTMLElement) {
         if (view==='calendar') updateCalendarNavigation();
         if (view==='home') {
             const mode=editing?'workspace':homeMode;
-            const url=location.pathname+(mode==='workspace'?'':'?mode='+mode);
+            const url=location.pathname+(mode==='workspace'?(location.pathname==='/'?'?desk':''):'?mode='+mode);
             if(location.pathname+location.search!==url)history.replaceState(null,'',url);
         }
         root.dataset.focusQuiet = view==='home' && (editing?'workspace':homeMode)==='focus' && focus.quiet && !privacyHeld && !state.preferences.hidden ? 'true':'false';
@@ -911,8 +919,8 @@ async function setup(root: HTMLElement) {
         root.querySelectorAll<HTMLElement>('[data-action=delete-task]').forEach(b => b.setAttribute('aria-label', 'Task actions'));
         root.querySelectorAll<HTMLElement>('[data-action=edit-event]').forEach(b => b.setAttribute('aria-label', 'Edit event'));
         if (recoveryDraft && !editing) {
-            const resume = view === 'home' ? button('resume-draft', 'Resume edit') : '<a class="ws-button" href="/home/">Open Home</a>';
-            notice(view === 'home' ? 'An interrupted layout edit is available.' : 'An interrupted layout edit is available on Home.', resume + button('discard-draft', 'Discard edit'));
+            const resume = view === 'home' ? button('resume-draft', 'Resume edit') : '<a class="ws-button" href="/?desk">Open workspace</a>';
+            notice(view === 'home' ? 'An interrupted layout edit is available.' : 'An interrupted layout edit is available in the workspace.', resume + button('discard-draft', 'Discard edit'));
         }
         if (!dirty)
             saved();
@@ -935,7 +943,7 @@ async function setup(root: HTMLElement) {
     }
     async function switchWorkspace(id: string) {
         await mutate(s => s.active = id, '', false);
-        if (view === 'apps') await navigateWorkspace(new URL('/home/', location.href));
+        if (view === 'apps') await navigateWorkspace(new URL('/?desk', location.href));
     }
     const more = $<HTMLDialogElement>('[data-more-dialog]');
     const moreTrigger = $('[data-more-trigger]');
@@ -944,19 +952,19 @@ async function setup(root: HTMLElement) {
     let moreNavigation = false;
     more.addEventListener('close', () => { if (!moreNavigation) moreTrigger.focus(); moreNavigation = false; });
     // Keep unsaved workspace drafts in the same document. Only the original
-    // /home/ document may mount the reading bridge, and only while on Home.
+    // /home/ document may mount the reading bridge, and only during consent.
     const readingShell = root.querySelector<HTMLElement>('[data-reading-shell]');
     const readingLink = document.createElement('a');
     readingLink.href = '/home/#reading';
     readingLink.className = 'ws-button';
     readingLink.textContent = 'Open reading connection';
-    const routes: Record<string, string> = { '/home/': 'home', '/apps/': 'apps', '/home/tasks/': 'tasks', '/home/calendar/': 'calendar', '/home/trackers/': 'trackers', '/home/settings/': 'settings' };
+    const routes: Record<string, string> = { '/': 'home', '/home/': 'home', '/apps/': 'apps', '/home/tasks/': 'tasks', '/home/calendar/': 'calendar', '/home/trackers/': 'trackers', '/home/settings/': 'settings' };
     const documents = new Map<string, Document>();
     let navigationTicket = 0;
     let committedUrl = location.pathname + location.search;
     function updateNavigation() {
         root.querySelectorAll<HTMLAnchorElement>('.ws-nav a,.ws-nav-bottom a,.ws-mobile-nav a,.ws-more-link').forEach(link => {
-            const active = (routes[new URL(link.href).pathname] ?? ({'/search/':'search','/inbox/':'inbox','/home/connections/':'connections','/flows/':'flows'} as Record<string,string>)[new URL(link.href).pathname]) === view;
+            const active = link.getAttribute('href') !== '/' && (routes[new URL(link.href).pathname] ?? ({'/search/':'search','/inbox/':'inbox','/home/connections/':'connections','/flows/':'flows'} as Record<string,string>)[new URL(link.href).pathname]) === view;
             link.classList.toggle('active', active);
             if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
         });
@@ -972,7 +980,7 @@ async function setup(root: HTMLElement) {
         try {
             let doc = documents.get(url.pathname);
             if (!doc) {
-                const response = await fetch(url.pathname, { headers: { 'X-Hub-Navigation': '1' } });
+                const response = await fetch(next === 'home' ? '/home/' : url.pathname, { headers: { 'X-Hub-Navigation': '1' } });
                 if (!response.ok || new URL(response.url).origin !== location.origin) throw new Error('Navigation unavailable');
                 doc = new DOMParser().parseFromString(await response.text(), 'text/html');
                 if (doc.querySelector<HTMLElement>('[data-workspace]')?.dataset.view !== next) throw new Error('Invalid workspace route');
@@ -995,7 +1003,7 @@ async function setup(root: HTMLElement) {
                 readingShell.replaceWith(readingLink);
             }
             if (!pop) history.pushState(null, '', url.pathname + url.search);
-            if (readingShell && next === 'home' && readingLink.isConnected) readingLink.replaceWith(readingShell);
+            if (readingShell && next === 'home' && location.pathname === '/home/' && readingLink.isConnected) readingLink.replaceWith(readingShell);
             view = next; root.dataset.view = next;
             if(next!=='home')resetLanguages();
             if (more.open) { moreNavigation = true; more.close(); }
@@ -1035,12 +1043,13 @@ async function setup(root: HTMLElement) {
             if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
             const url = new URL(link.href);
             if (url.origin !== location.origin || !routes[url.pathname] || url.hash) return;
-            if (url.search && !(url.pathname === '/apps/' && url.searchParams.size === 1 && (url.searchParams.get('category') === 'all' || HUB_CATEGORIES.some(category => category === url.searchParams.get('category'))))) return;
+            if (url.pathname === '/' && url.search !== '?desk') return;
+            if (url.search && url.search !== '?desk' && !(url.pathname === '/apps/' && url.searchParams.size === 1 && (url.searchParams.get('category') === 'all' || HUB_CATEGORIES.some(category => category === url.searchParams.get('category'))))) return;
             event.preventDefault();
             void navigateWorkspace(url);
         });
         window.addEventListener('popstate', () => {
-            if (routes[location.pathname]) void navigateWorkspace(new URL(location.href), true);
+            if (routes[location.pathname] && (location.pathname !== '/' || location.search)) void navigateWorkspace(new URL(location.href), true);
         });
     }
     updateNavigation();
@@ -2376,7 +2385,7 @@ async function setup(root: HTMLElement) {
                 void mutate(s=>{
                     const ws = s.workspaces.find(w=>w.id===s.active)!;
                     const widget = ws.widgets.find(w=>w.type==='app-shortcuts');
-                    if (!widget) throw new Error('Add an App shortcuts widget on Home first.');
+                    if (!widget) throw new Error('Add an App shortcuts widget in your workspace first.');
                     const selected = PROPOSED_QUICK_SHORTCUT_IDS.filter(pid=>apps.some(app=>app.id===pid));
                     if (selected.length !== PROPOSED_QUICK_SHORTCUT_IDS.length) throw new Error('A selected shortcut has no approved launch address.');
                     setShortcuts(ws,widget.id,[...selected]);
@@ -2536,7 +2545,7 @@ async function setup(root: HTMLElement) {
                 if (view==='home' && !privacyHeld && !state.preferences.hidden) {
                     root.querySelector<HTMLElement>('#ws-daily-focus')?.scrollIntoView({block:'start'});
                     root.querySelector<HTMLButtonElement>('[data-action=focus-quiet]')?.focus();
-                } else location.assign('/home/');
+                } else location.assign('/?desk');
                 break;
             case 'review-return': {
                 if (!store || !storageReady || locked || privacyHeld || state.preferences.hidden) {
@@ -3074,6 +3083,13 @@ async function setup(root: HTMLElement) {
         }
         languageOwner = owner;
         render();
+        // An initial identity check clears dialogs. Wait for the settled owner
+        // before opening the consent prompt, then consume the request once.
+        if (openReading && readingShell?.isConnected && view === 'home') {
+            openReading = false;
+            account.showModal();
+            syncReadingPanels();
+        }
         if (managedAccountEnabled && identity.status === 'signed-in' && storageReady) {
             const ownStore = nextStore;
             cloud = new WorkspaceCloudSync({
@@ -3209,7 +3225,6 @@ async function setup(root: HTMLElement) {
         render();
     } }, 30000);
     await loadIdentity(hubIdentity);
-    if (openReading && view === 'home') { account.showModal(); syncReadingPanels(); }
     if ('serviceWorker' in navigator && !import.meta.env.DEV) { void navigator.serviceWorker.register('/workspace-sw.js',{scope:'/'}).catch(()=>{ /* Local records still work; do not claim offline shell availability. */ }); }
 
 }

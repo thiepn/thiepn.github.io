@@ -1,18 +1,15 @@
-import {createRoot} from 'preact/compat/client';
-import App from './App.tsx';
 import './index.css';
 
-import { loadLocale } from './i18n/load';
-import { readStartup } from './startup';
-
-const snapshot = readStartup();
-const language = snapshot.saved?.preferences?.locale;
-void loadLocale(language === 'de' || language === 'ko' ? language : 'en').catch(()=>loadLocale('en')).then(()=>{
-  const search = document.querySelector<HTMLInputElement>('#early-search');
-  const query = search && (search.value || search === document.activeElement) ? search.value : null;
-  createRoot(document.getElementById('root')!).render(<App snapshot={snapshot} query={query} />);
-  document.getElementById('early-hub')?.remove();
-});
+if (location.pathname === '/' && location.hash === '#reading') {
+  location.replace('/home/#reading');
+} else if (location.pathname === '/' && /^\?(desk|mode=(today|focus))$/.test(location.search)) {
+  delete window.__hubStart;
+  void import('./desk').then(m=>m.openDesk()).catch(()=>{
+    document.body.innerHTML='<p>Workspace unavailable. <a href="/">Return to THIEPN</a></p>';
+  });
+} else {
+  void import('./launcher');
+}
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/workspace-sw.js', {scope:'/'}).catch(() => {
