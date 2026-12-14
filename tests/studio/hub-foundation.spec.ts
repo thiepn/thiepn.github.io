@@ -76,7 +76,12 @@ test('Apps route, Home privacy, and no-JavaScript launchers', async ({ browser, 
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:4321/apps/'); await expect(page).toHaveURL('http://127.0.0.1:4321/apps/'); await expect(page.locator('[data-hub-item]')).toHaveCount(hub.expectedCount);
-  await page.goto('http://127.0.0.1:4321/'); await expect(page.locator('.ws-shortcuts a')).toHaveCount(4); await expect(page.locator('[data-hub-item]')).toHaveCount(0);
+  await page.goto('http://127.0.0.1:4321/');
+  await expect(page.locator('noscript a[href="/apps/"]')).toBeVisible();
+  await expect(page.locator('[data-hub-item]')).toHaveCount(0);
+  await page.locator('noscript a[href="/home/"]').click();
+  await expect(page).toHaveURL('http://127.0.0.1:4321/home/');
+  await expect(page.locator('.ws-shortcuts a')).toHaveCount(4); await expect(page.locator('[data-hub-item]')).toHaveCount(0);
   await page.goto('http://127.0.0.1:4321/search/'); await expect(page.locator('[data-portal-search-slug]')).toHaveCount(hub.expectedCount);
   await context.close();
 });
