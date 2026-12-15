@@ -1,10 +1,16 @@
-# THIEPN Ultimate 3.1.2 · Local release candidate
+# THIEPN Ultimate 3.2.0 · Local release candidate
+
+## V3.2 checks
+
+Read the application-version meta tag on / for the portal version. Verify the SHA separately against the Pages artifact. The account security profile ID is independent of the portal version.
+
+Run `scripts/test-studio-browser.mjs` with Node against the same local build as the portal browser test. Check `> studio`, preview, undo and redo across scopes, discard, and offline reload. Customize Portal → Arrange favorites edits the global order on touch and keyboard. It is unavailable inside scoped launchers and when locked. Studio profiles are included in full portal JSON. Preferences resets leave profiles, boards, feeds, scratchpad, privacy choices and reading lists intact. See [Studio](STUDIO.md).
 
 ## Build and hosting
 
 Use Node 24 as configured by the canonical Pages workflow. From the repository root run `npm ci`, `npm run validate`, `npm run typecheck`, `npm test` and `npm run build`. The build installs the portal lockfile, type-checks it, runs its tests, builds the Vite shell and builds Astro. Only the root dist directory is a Pages artifact. The postbuild step rejects route collisions, adds portal assets and creates one workspace service worker. For a local check serve dist at http://localhost:4195 and run `node scripts/test-portal-browser.mjs` with Playwright Chromium installed or CHROMIUM_PATH set.
 
-Run `npm run perf:budget`, `npm run hub:qualify`, `npm run test:hub-release` and `npm run test:hub-smoke` before release. The 120 KiB gzip gate counts inline scripts, entry points, preloads, transitive static dependencies and the largest active language. The original build used 208.8 KiB. The local candidate uses 117.3 KiB in English, 118.0 KiB in German and 119.2 KiB in Korean.
+Run `npm run perf:budget`, `npm run hub:qualify`, `npm run test:hub-release` and `npm run test:hub-smoke` before release. The 120 KiB gzip gate counts inline scripts, entry points, preloads, transitive static dependencies and the largest active language. The original build used 208.8 KiB. The V3.2.0 local candidate peaks at 119.3 KiB across the tested startup graphs.
 
 Run `node scripts/measure-portal.mjs dist` for the runtime budget check. It measures the browser's startup requests including dynamic imports during the observation window. It runs one warmup and five fresh Chromium contexts per width against a gzip loopback server. External origins and service workers are blocked for this comparison. The launcher DOM mark is when the main input and button exist. First contentful paint and this mark do not measure interaction latency on physical phones.
 
@@ -16,7 +22,7 @@ The account-sync release profile and owner authorization gates remain unchanged.
 
 ## Ownership and routes
 
-The portal launcher owns /. The existing Astro workspace at /home/ owns sign-in, sync, account-separated IndexedDB, local recovery, drafts and documents. The portal links there and to /home/documents/ and /home/settings/. Existing root focus, today and reading links forward to /home/. The portal stores device-only records in thiepn_hub_v1_state. Portal JSON and workspace JSON are separate backup formats. Do not copy tokens or workspace data into the portal store. Portal documents and My Desk records do not sync through THIEPN Account.
+The portal launcher owns /. The existing Astro workspace at /?desk owns sign-in, sync, account-separated IndexedDB, local recovery, drafts and documents. The portal links there and to /home/documents/ and /home/settings/. Existing root focus, today and reading links forward to the workspace. /home/ remains a compatibility entry point. The portal stores device-only records in thiepn_hub_v1_state. Portal JSON and workspace JSON are separate backup formats. Do not copy tokens or workspace data into the portal store. Portal documents and My Desk records do not sync through THIEPN Account.
 
 Astro retains /apps/, /directory/, /inbox/, /flows/, /about/, articles, catalogue, legal and public pages. The corresponding client views use /portal/ paths to survive refresh. Workspace selections use /workspaces?desk= with a local ID. The production launch manifest owns all 31 entries. Its presentation policy exposes 14 in the Hub. Resolve library to thiepn-library and tbc to the-bible-challenge without rewriting portable IDs.
 

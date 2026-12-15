@@ -1,4 +1,4 @@
-# THIEPN Ultimate 3.1.2
+# THIEPN Ultimate 3.2.0
 
 This package supplies the launcher for the parent Astro project. Use the repository root production build. See [HANDOVER.md](HANDOVER.md) for routes, local testing, storage boundaries and release checks.
 

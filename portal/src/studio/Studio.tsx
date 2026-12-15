@@ -6,7 +6,7 @@ import {
   ChevronLeft,
   GripVertical,
   RotateCcw,
-  Undo2,
+  Undo2, Redo2,
   X,
   Palette,
   LayoutGrid,
@@ -140,7 +140,9 @@ export function Studio({ close, back }: { close: () => void; back: () => void })
   const spaces = state.workspaces.filter((w) => !w.archived);
   const original = useRef(state.preferences.studio ?? empty).current;
   const [book, setBook] = useState<Collection>(original);
-  const [history, setHistory] = useState<Collection[]>([]);
+  type Snapshot = { book: Collection; scope: string; device: 'desktop' | 'mobile'; tab: number };
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  const [future, setFuture] = useState<Snapshot[]>([]);
   const [scope, setScope] = useState(spaces.find((w) => w.id === state.activeWorkspaceId)?.id ?? '');
   const [tab, setTab] = useState(0);
   const [device, setDevice] = useState<'desktop' | 'mobile'>(window.innerWidth < 768 ? 'mobile' : 'desktop');
@@ -162,6 +164,19 @@ export function Studio({ close, back }: { close: () => void; back: () => void })
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
   }, [tab]);
+  const snapshot = () => ({ book, scope, device, tab });
+  function travel(redo: boolean) {
+    const stack = redo ? future : history;
+    const entry = stack.at(-1);
+    if (!entry || busy) return;
+    (redo ? setFuture : setHistory)(stack.slice(0, -1));
+    (redo ? setHistory : setFuture)((items) => [...items, { ...entry, book }]);
+    setBook(entry.book);
+    setScope(entry.scope);
+    setDevice(entry.device);
+    setTab(entry.tab);
+    setError('');
+  }
   function commit(next: Collection) {
     if (!validStudio(next)) {
       setError(
@@ -174,7 +189,8 @@ export function Studio({ close, back }: { close: () => void; back: () => void })
       return;
     }
     setError('');
-    setHistory((h) => [...h.slice(-29), book]);
+    setHistory((h) => [...h.slice(-29), snapshot()]);
+    setFuture([]);
     setBook(next);
   }
   function apply(next: Profile) {
@@ -699,14 +715,14 @@ export function Studio({ close, back }: { close: () => void; back: () => void })
           <footer>
             <button
               disabled={!history.length || busy}
-              onClick={() => {
-                setBook(history.at(-1)!);
-                setHistory(history.slice(0, -1));
-                setError('');
-              }}
+              onClick={() => travel(false)}
             >
               <Undo2 size={15} />
               {t('Undo', 'Rückgängig', '실행 취소')}
+            </button>
+            <button disabled={!future.length || busy} onClick={() => travel(true)}>
+              <Redo2 size={15} />
+              {t('Redo', 'Wiederholen', '다시 실행')}
             </button>
             <button
               disabled={busy}

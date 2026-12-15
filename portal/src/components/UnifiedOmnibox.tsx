@@ -68,7 +68,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     isOnline,
     portalPrefs,
     commandOpen,
-    setCommandOpen,
+    setCommandOpen, setCustomizeDrawerOpen,
     initialOmniboxQuery,
     setInitialOmniboxQuery,
     updatePortalPrefs,
@@ -369,6 +369,9 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
       case 'quick_task':
         addTask({ workspaceId, title: act.text, priority: 'medium' });
         showToast(`${pt.daily.addTaskBtn}: "${act.text}"`);
+        break;
+      case 'studio':
+        setCustomizeDrawerOpen('studio');
         break;
       case 'set_locale':
         updatePreferences({ locale: act.locale });

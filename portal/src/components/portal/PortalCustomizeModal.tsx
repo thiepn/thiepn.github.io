@@ -1,3 +1,5 @@
+import { getAppById } from '../../data/registry';
+import { STARTER_PRESETS } from '../../utils/presets';
 import { Studio } from '../../studio/Studio';
 import { Cue } from '../Cue';
 import { suggestionLabel } from '../../utils/continuity';
@@ -17,10 +19,11 @@ import { useModalFocus } from '../../utils/useModalFocus';
 
 interface PortalCustomizeModalProps {
   open: boolean;
+  initialStudio?: boolean;
   onClose: () => void;
 }
 
-export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProps) {
+export function PortalCustomizeModal({ open, initialStudio = false, onClose }: PortalCustomizeModalProps) {
   const {
     locale,
     dict,
@@ -32,7 +35,7 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
     resetPortalPrefs,
   } = useHub();
 
-  const [studio,setStudio] = useState(false);
+  const [studio,setStudio] = useState(initialStudio);
   const pdict = PORTAL_TRANSLATIONS[locale];
   const ct = CONVERGENCE_TRANSLATIONS[locale];
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -121,6 +124,7 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
             <span>THIEPN Studio<small>{{en:'Themes, layouts, wallpapers and profiles',de:'Designs, Layouts, Hintergründe und Profile',ko:'테마, 레이아웃, 배경 및 프로필'}[locale]}</small></span>
             <span aria-hidden="true">→</span>
           </button>
+          <FavoriteOrder />
           {/* Density Presets (Focus | Balanced | Command) */}
           <div className="space-y-2">
             <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
@@ -432,4 +436,50 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
       </div>
     </div>
   );
+}
+
+function FavoriteOrder() {
+  const { state, profile, portalPrefs, locale, reorderPinnedAppsById, reorderPinnedSitesById } = useHub();
+  const [announcement, announce] = useState('');
+  if (portalPrefs.activeContextId || profile.lock === 'yes') return null;
+  const t = (en: string, de: string, ko: string) => ({ en, de, ko })[locale];
+  const ids = state.pinnedAppIds.length ? state.pinnedAppIds
+    : STARTER_PRESETS[portalPrefs.starterPreset ?? 'general'].pinnedAppIds;
+  const apps = ids.flatMap(id => getAppById(id) ?? []);
+  const favorites = state.externalSites.filter(site => site.pinned || site.favorite);
+  const sites = favorites.length ? favorites : state.externalSites;
+  if (apps.length < 2 && sites.length < 2) return null;
+
+  function group(title: string, items: { id: string; name: string }[], move: (from: string, to: string) => void) {
+    if (items.length < 2) return null;
+    return <section className="mt-3">
+      <h3 className="font-semibold">{title}</h3>
+      <ol>{items.map(({ id, name }, index) => (
+        <li key={id} className="flex items-center gap-2">
+          <span className="tabular-nums">{index + 1}.</span>
+          <span className="flex-1 truncate">{name}</span>
+          {[-1, 1].map(delta => {
+            const target = items[index + delta];
+            const Icon = delta < 0 ? ArrowUp : ArrowDown;
+            const label = delta < 0 ? t('Move up', 'Nach oben', '위로') : t('Move down', 'Nach unten', '아래로');
+            return <button key={delta} type="button" aria-label={label + ' · ' + name}
+              aria-disabled={!target} className="size-11 rounded-lg grid place-items-center aria-disabled:opacity-30 hover:bg-slate-400/15"
+              onClick={event => {
+                if (!target) return;
+                const button = event.currentTarget;
+                move(id, target.id);
+                announce(name + ' · ' + (index + delta + 1) + ' / ' + items.length);
+                requestAnimationFrame(() => button.focus());
+              }}><Icon size={17} aria-hidden="true" /></button>;
+          })}
+        </li>
+      ))}</ol>
+    </section>;
+  }
+  return <details className="text-sm">
+    <summary className="cursor-pointer font-semibold py-2">{t('Arrange favorites', 'Favoriten sortieren', '즐겨찾기 순서 변경')}</summary>
+    <div role="status" className="sr-only">{announcement}</div>
+    {group(t('Websites', 'Webseiten', '웹사이트'), sites, reorderPinnedSitesById)}
+    {group(t('Apps', 'Apps', '앱'), apps, reorderPinnedAppsById)}
+  </details>;
 }

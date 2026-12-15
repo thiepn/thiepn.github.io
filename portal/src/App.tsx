@@ -306,7 +306,7 @@ function HubShell() {
         onClose={closeSiteModal}
       />}
       {customizeDrawerOpen && <PortalCustomizeModal
-        open={customizeDrawerOpen}
+        open initialStudio={customizeDrawerOpen === 'studio'}
         onClose={() => setCustomizeDrawerOpen(false)}
       />}
       {startPageModalOpen && <StartPageSetupModal

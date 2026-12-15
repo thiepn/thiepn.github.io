@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { Cue } from './Cue';
 import {
   Download,
@@ -450,7 +451,7 @@ export function SystemView() {
           <section className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                THIEPN Hub · V3.1 ({getPublicApps().length})
+                THIEPN Hub · V{version} ({getPublicApps().length})
               </h2>
               <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#526071] dark:text-[#94A3B8]">
                 {isOnline ? (

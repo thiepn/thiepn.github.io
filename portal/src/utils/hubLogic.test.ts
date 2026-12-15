@@ -1,5 +1,5 @@
 import { recentWork, suggestedApps, workspaceScope } from "./continuity";
-import { withContext } from "./store";
+import { resetHubUI, withContext } from "./store";
 import {exportSingleWorkspaceBundle,mergeImportedWorkspaceBundle,parseWorkspaceBundle} from './workspaceBundle';
 import {loadLocale} from '../i18n/load';
 import test from 'node:test';
@@ -1854,4 +1854,30 @@ test('Launch frequency survives history deduplication and respects history opt o
   assert.equal(suggestedApps(state,[],'recent')[0],'gomoku');
   state.preferences.recordHistory=false;
   assert.deepEqual(suggestedApps(state,[],'frequent'),[]);
+});
+
+test('both UI resets retain personal data, Studio and privacy settings', () => {
+  const prefs = createInitialHubState().preferences;
+  prefs.recordHistory = false;
+  prefs.studio = blank();
+  prefs.studio.base = { theme: 'forest' };
+  const portal = prefs.portal!;
+  Object.assign(portal, {
+    scratchpad: 'keep', customBoards: [{ id: 'b', name: 'Board' }], activeContextId: 'board:b',
+    readLater: [{ id: 'r' }], customFeeds: [{ id: 'f' }], mutedNewsKeywords: ['example'],
+    lastBackupAt: '2026-01-01', launcherView: 'list',
+  });
+  for (const portalOnly of [true, false]) {
+    const next = resetHubUI(prefs, portalOnly);
+    assert.deepEqual(next.portal, { ...portal, launcherView: 'tiles' });
+    assert.equal(next.recordHistory, false);
+    assert.deepEqual(next.studio, prefs.studio);
+    assert.equal(portal.launcherView, 'list');
+  }
+});
+
+test('Studio command opens locally in every language', () => {
+  for (const locale of ['en', 'de', 'ko'] as const) {
+    assert.equal(searchOmnibox('> studio', createInitialHubState(), locale)[0]?.action.type, 'studio');
+  }
 });

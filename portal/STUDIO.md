@@ -1,8 +1,8 @@
 # THIEPN Studio
 
-Open **Customize Portal → THIEPN Studio**. The first selector chooses global defaults or one workspace. A workspace initially uses global defaults. Editing that workspace creates its own profile. **Use global** removes that override. The workspace selector previews appearance without changing the active workspace or moving any records.
+Open **Customize Portal → THIEPN Studio** or enter `> studio` in the Omnibox. The first selector chooses global defaults or one workspace. A workspace initially uses global defaults. Editing that workspace creates its own profile. **Use global** removes that override. The workspace selector previews appearance without changing the active workspace or moving any records.
 
-**Preview** tucks away the editor. Select it again to return. **Save** commits the changes to the Hub in this browser. Escape, closing the editor or going back to Customize discards the Studio draft. **Undo** steps back through up to 30 changes in the open editor. **Reset section** resets the visible category. In Profiles, **Reset profile** clears only the selected appearance. Saved copies remain available.
+**Preview** tucks away the editor. Select it again to return. **Save** commits the changes to the Hub in this browser. Escape, closing the editor or going back to Customize discards the Studio draft. **Undo** steps back through up to 30 changes in the open editor. **Redo** restores an undone edit until you make a new change. Both controls return to the edited workspace, section and device. **Reset section** resets the visible category. In Profiles, **Reset profile** clears only the selected appearance. Saved copies remain available.
 
 ## Arrange your homepage
 

@@ -19,13 +19,23 @@ try {
   const press = (name) => editor.getByRole('button', { name, exact: true }).click();
   const store = () => page.evaluate(() => JSON.parse(localStorage.thiepn_hub_v1_state).preferences.studio);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await open();
+  assert.equal(await page.locator('meta[name="application-version"]').getAttribute('content'), '3.2.0');
+  const box = page.locator('#portal-hero-omnibox');
+  await box.fill('> studio');
+  await box.press('Enter');
+  await editor.waitFor();
+  await page.keyboard.press('Control+k');
+  assert.equal(await page.locator('[aria-modal="true"]').count(), 1);
   await press('forest');
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'forest');
   assert.equal(await store(), undefined);
   await press('Undo');
   await page.waitForFunction(() => !document.documentElement.dataset.theme);
+  await press('Redo');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'forest');
+  await press('Undo');
   await press('lavender');
+  assert(await editor.getByRole('button', { name: 'Redo', exact: true }).isDisabled());
   await page.keyboard.press('Escape');
   await editor.waitFor({ state: 'hidden' });
   assert.equal(await store(), undefined);
@@ -84,6 +94,16 @@ try {
     );
   }
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Customize Portal', exact: true }).first().click();
+  await page.getByText('Arrange favorites', { exact: true }).click();
+  const apps = page.locator('details section').filter({ has: page.getByRole('heading', { name: 'Apps', exact: true }) });
+  const appRows = apps.locator('li');
+  const first = await appRows.first().innerText();
+  const down = apps.getByRole('button', { name: /^Move down/ }).first();
+  await down.press('Enter');
+  assert.equal((await appRows.nth(1).innerText()).slice(1), first.slice(1));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => JSON.parse(localStorage.thiepn_hub_v1_state).pinnedAppIds.length >= 2);
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'forest');
@@ -91,7 +111,7 @@ try {
   await open();
   assert.deepEqual(errors, []);
   console.log(
-    'Studio preview, undo, discard, font, reorder, local wallpaper, profiles, mobile and offline passed',
+    'Studio command, preview, undo, redo, favorites, discard, font, reorder, local wallpaper, profiles, mobile and offline passed',
   );
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { version } from './package.json';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -18,7 +19,7 @@ export default defineConfig({
         const paths = Object.fromEntries(packs.map(chunk=>[chunk.name,'/'+chunk.fileName]));
         const entry = Object.values(ctx.bundle).find(chunk=>chunk.type==='chunk' && chunk.isEntry);
         if (!entry) throw Error('Missing portal entry');
-        return html.replace('<link rel="manifest"', `<link rel="modulepreload" href="/${entry.fileName}"><script>
+        return html.replace('<link rel="manifest"', `<meta name="application-version" content="${version}"><link rel="modulepreload" href="/${entry.fileName}"><script>
           {const paths=${JSON.stringify(paths)};
           const preload=href=>{const link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)};
           if(location.pathname==='/'&&/^\\?(desk|mode=(today|focus))$/.test(location.search)){

@@ -23,7 +23,7 @@ import {
 import {
   addWorkspaceLink,
   createCustomFlowRecord,
-  createDefaultPreferences,
+  resetHubUI,
   createId,
   createInboxItemRecord,
   createLocalDocumentRecord,
@@ -668,7 +668,7 @@ export function useWorkspaceDomain({
   const resetPreferences = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      preferences: createDefaultPreferences(),
+      preferences: resetHubUI(prev.preferences),
     }));
     showToast(dict.toasts.prefsReset);
   }, [dict.toasts.prefsReset, setState, showToast]);

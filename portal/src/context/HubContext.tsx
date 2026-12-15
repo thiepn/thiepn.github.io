@@ -86,8 +86,8 @@ export interface HubContextValue
   utilitiesDrawerTab: UtilityTabId | null;
   openUtilitiesDrawer: (tab?: UtilityTabId) => void;
   closeUtilitiesDrawer: () => void;
-  customizeDrawerOpen: boolean;
-  setCustomizeDrawerOpen: (open: boolean) => void;
+  customizeDrawerOpen: boolean | 'studio';
+  setCustomizeDrawerOpen: (open: boolean | 'studio') => void;
   startPageModalOpen: boolean;
   setStartPageModalOpen: (open: boolean) => void;
   shortcutsModalOpen: boolean;
@@ -183,7 +183,7 @@ export function HubProvider({ children, snapshot, query }: {
   const [hasSyncConflict, setHasSyncConflict] = useState(false);
   const [commandOpen, setCommandOpen] = useState(query !== null);
   const [utilitiesDrawerTab, setUtilitiesDrawerTab] = useState<UtilityTabId | null>(null);
-  const [customizeDrawerOpen, setCustomizeDrawerOpen] = useState(false);
+  const [customizeDrawerOpen, setCustomizeDrawerOpen] = useState<boolean | 'studio'>(false);
   const [startPageModalOpen, setStartPageModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [pendingTransfer, setPendingTransfer] = useState<PortableTransferPayload | null>(null);
@@ -474,6 +474,7 @@ export function HubProvider({ children, snapshot, query }: {
   // Global Ctrl+K / Cmd+K, "/" and Escape shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!commandOpen && (e.key === '/' || e.key.toLowerCase() === 'k') && document.querySelector('[aria-modal="true"]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen((prev) => !prev);
@@ -507,7 +508,7 @@ export function HubProvider({ children, snapshot, query }: {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [commandOpen]);
 
   useEffect(() => {
     if (!toast) return;

@@ -170,6 +170,27 @@ export function reorderStringIds(ids: string[], sourceId: string, targetId: stri
   return copy;
 }
 
+// Preferences also contain user records. Only reset explicit UI fields.
+export function resetHubUI(current: HubPreferences, portalOnly = false): HubPreferences {
+  const defaults = createDefaultPreferences();
+  const base = defaults.portal!;
+  const portal = { ...(current.portal ?? base) };
+  for (const key of [
+    'enabledModules', 'moduleOrder', 'activeNewsTab', 'atmosphere', 'densityPreset',
+    'launcherView', 'launcherTab', 'newsCompact', 'autoFocusOmnibox',
+    'omniboxEnterBehavior', 'omniboxHintsDismissed', 'showContinueStrip', 'suggestApps',
+    'searchProvider', 'openLinksInNewTab', 'temperatureUnit',
+  ] as const) {
+    if (key in base) Object.assign(portal, { [key]: base[key] });
+    else delete portal[key];
+  }
+  if (portalOnly) return { ...current, portal };
+  return {
+    ...current, portal, theme: defaults.theme, homeVisibility: defaults.homeVisibility,
+    defaultStartSurface: defaults.defaultStartSurface,
+  };
+}
+
 export function createDefaultPreferences(): HubPreferences {
   return {
     locale: 'en',

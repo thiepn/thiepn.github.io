@@ -30,7 +30,7 @@ import {
   parseBookmarksImport,
 } from '../../utils/sites';
 import {
-  createDefaultPortalPreferences,
+  createDefaultPortalPreferences, resetHubUI,
   createId,
   createShortcutRecord,
   getDensityPresetPatch,
@@ -506,10 +506,7 @@ export function usePortalDomain({
   const resetPortalPrefs = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      preferences: {
-        ...prev.preferences,
-        portal: createDefaultPortalPreferences(),
-      },
+      preferences: resetHubUI(prev.preferences, true),
     }));
     showToast(dict.toasts.prefsReset);
   }, [dict.toasts.prefsReset, setState, showToast]);

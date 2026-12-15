@@ -46,6 +46,7 @@ export interface SearchResultItem {
     | { type: 'open_inbox' }
     | { type: 'quick_capture'; text: string }
     | { type: 'quick_task'; text: string }
+    | { type: 'studio' }
     | { type: 'set_locale'; locale: Locale }
     | { type: 'set_theme'; theme: 'light' | 'dark' | 'system' }
     | { type: 'run_flow'; flowId: string };
@@ -446,6 +447,13 @@ export function searchHub(
   // 8. Real executable commands
   if (category === 'all' || category === 'personal') {
     const commands: Array<{ id: string; title: string; subtitle: string; keywords: string; action: SearchResultItem['action'] }> = [
+      {
+        id: 'cmd-studio',
+        title: 'THIEPN Studio',
+        subtitle: { en: 'Customize themes and layouts', de: 'Designs und Layouts anpassen', ko: '테마 및 레이아웃 설정' }[locale],
+        keywords: 'studio appearance personalize wallpaper fonts anpassen schrift 배경 글꼴 꾸미기',
+        action: { type: 'studio' },
+      },
       {
         id: 'cmd-locale-en',
         title: 'Switch language to English',
