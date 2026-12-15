@@ -1,4 +1,6 @@
-import { Home } from 'lucide-react';
+import { Cue } from './Cue';
+import { PORTAL_TRANSLATIONS } from '../i18n/portalTranslations';
+import { ArrowDown, Home } from 'lucide-react';
 import { useHub } from '../context/HubContext';
 import { CONVERGENCE_TRANSLATIONS } from '../i18n/convergenceTranslations';
 import { PRODUCTIVITY_TRANSLATIONS } from '../i18n/productivityTranslations';
@@ -90,19 +92,17 @@ export function WorkbenchView() {
 
   return (
     <div className="flex flex-col lg:flex-row flex-1 min-h-[calc(100vh-3.5rem)] bg-[#F7F9FC] dark:bg-[#0D1117]">
-      {/* Left Architectural Instrument Rail */}
-      <WorkbenchRail />
 
       {/* Right Borderless Execution Surface */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col" id="desk-content" tabIndex={-1}>
         {/* Clean 4-Pillar Hairline Instrument Strip */}
-        <div className="sticky top-14 z-20 bg-[#F7F9FC]/95 dark:bg-[#0D1117]/95 backdrop-blur-sm border-b border-[#E2E6ED] dark:border-[#262F3D]">
-          <div className="px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="lg:sticky top-14 z-20 bg-[#F7F9FC]/95 dark:bg-[#0D1117]/95 backdrop-blur-sm border-b border-[#E2E6ED] dark:border-[#262F3D]">
+          <div className="px-4 sm:px-6 flex flex-wrap items-center justify-between gap-1">
             <div
               role="tablist"
               aria-label={dict.hub.workbenchInstrumentsLabel}
               onKeyDown={handleTabListKeyDown}
-              className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar"
+              className="desk-tabs flex flex-wrap items-center gap-1 sm:gap-2"
             >
               {pillars.map((pillar) => (
                 <button
@@ -111,13 +111,13 @@ export function WorkbenchView() {
                   role="tab"
                   aria-selected={pillar.active}
                   onClick={() => navigate(pillar.defaultPath)}
-                  className={`relative px-3 py-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`relative px-2 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     pillar.active
                       ? 'text-[#2563EB] dark:text-[#60A5FA]'
                       : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  <span>{pillar.label}</span>
+                  <Cue name={pillar.id} /><span>{pillar.label}</span>
                   {pillar.badgeCount ? (
                     <span className="ml-1.5 font-mono text-[11px] tabular-nums opacity-75">
                       ({pillar.badgeCount})
@@ -133,6 +133,20 @@ export function WorkbenchView() {
               ))}
             </div>
 
+            <div className="lg:hidden flex flex-wrap gap-2 my-1.5 text-xs font-medium">
+              <a href="/account/" className="rounded-lg bg-[var(--hub-surface-subtle)] px-3 py-2.5">
+                <Cue name="account" />{dict.system.account}
+              </a>
+              <button type="button" aria-controls="desk-tools" className="rounded-lg bg-[var(--hub-surface-subtle)] py-2.5 px-3"
+                onClick={() => {
+                  const rail = document.getElementById('desk-tools');
+                  rail?.focus({preventScroll:true});
+                  rail?.scrollIntoView({block:'start'});
+                }}>
+                <Cue name="utilities" />{PORTAL_TRANSLATIONS[locale].ultimate.quickToolsLabel}
+                <ArrowDown className="inline ml-1" size={14} aria-hidden="true" />
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => navigate('/')}
@@ -145,7 +159,7 @@ export function WorkbenchView() {
 
           {/* Inline Sub-View Switcher (only shown for multi-tool pillars) */}
           {activePillar.subTabs.length > 0 && (
-            <div className="px-4 sm:px-6 py-2 border-t border-[#E2E6ED]/80 dark:border-[#262F3D]/80 bg-white/70 dark:bg-[#121620]/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="px-4 sm:px-6 py-2 border-t border-[#E2E6ED]/80 dark:border-[#262F3D]/80 bg-white/70 dark:bg-[#121620]/70 flex flex-wrap items-center gap-1.5">
               {activePillar.subTabs.map((sub) => (
                 <button
                   key={sub.id}
@@ -158,7 +172,7 @@ export function WorkbenchView() {
                       : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  {sub.label}
+                  <Cue name={sub.id} />{sub.label}
                 </button>
               ))}
             </div>
@@ -171,6 +185,7 @@ export function WorkbenchView() {
           {route.section === 'organize' && <OrganizeView embedded />}
         </div>
       </div>
+      <WorkbenchRail />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import { recentWork } from '../utils/continuity';
 import { getAppById } from '../data/registry';
 import {
@@ -505,7 +506,7 @@ export function GatewayView() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-display text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                  {pt.ultimate.todayGlanceTitle}
+                  <Cue name="today" tile />{pt.ultimate.todayGlanceTitle}
                 </div>
                 <div className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5 tabular-nums">
                   {dateLabel} · <span className="font-mono">{timeLabel}</span>
@@ -879,7 +880,7 @@ export function GatewayView() {
             <div className="p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                  {pt.daily.dueTodayTitle}
+                  <Cue name="tasks" />{pt.daily.dueTodayTitle}
                 </h2>
                 <button
                   type="button"
@@ -1050,7 +1051,7 @@ export function GatewayView() {
                 htmlFor="portal-scratchpad"
                 className="font-display text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]"
               >
-                {pt.ultimate.scratchpadTitle}
+                <Cue name="document" />{pt.ultimate.scratchpadTitle}
               </label>
               <span className="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8]">
                 {pt.ultimate.scratchpadSaved}
@@ -1236,7 +1237,7 @@ export function GatewayView() {
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] shrink-0">
-              {pt.ultimate.continueStripTitle}
+              <Cue name="resume" />{pt.ultimate.continueStripTitle}
             </span>
             <div className="flex items-center gap-4 min-w-0">
               {continueItems.map((item) =>
@@ -1270,7 +1271,7 @@ export function GatewayView() {
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:text-[#2563EB] dark:hover:text-[#60A5FA] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <span className="max-w-[180px] truncate">{item.title}</span>
+                    <Cue name={item.documentId ? "document" : "workspace"} /><span className="max-w-[180px] truncate">{item.title}</span>
                     <ArrowRight className="w-3 h-3 text-[#64748B]" aria-hidden="true" />
                   </button>
                 )

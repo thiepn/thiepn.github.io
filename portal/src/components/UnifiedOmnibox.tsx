@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import { workspaceScope } from '../utils/continuity';
 import {
   ArrowLeftRight,
@@ -940,7 +941,8 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
                       : 'hover:bg-[#F7F9FC] dark:hover:bg-[#1C2330]'
                   }`}
                 >
-                  <div className="min-w-0">
+                  <Cue name={item.kind} tile />
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] truncate">
                       {item.title}
                     </div>

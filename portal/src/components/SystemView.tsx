@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import {
   Download,
   ShieldCheck,
@@ -63,7 +64,7 @@ export function SystemView() {
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
       {/* Sub-navigation Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E2E6ED] dark:border-[#242C3D]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E2E6ED] dark:border-[#242C3D]">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
             {tab === 'account'
@@ -86,7 +87,7 @@ export function SystemView() {
         </div>
 
         <div
-          className="inline-flex items-center p-1 rounded-lg bg-[#F1F3F6] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D] overflow-x-auto self-start"
+          className="inline-flex max-w-full flex-wrap items-center p-1 rounded-lg bg-[#F1F3F6] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D] overflow-x-auto self-start"
           role="tablist"
           aria-label={dict.nav.system}
           onKeyDown={handleTabListKeyDown}
@@ -113,7 +114,7 @@ export function SystemView() {
                     : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {item.label}
+                <Cue name={item.id} />{item.label}
               </button>
             );
           })}
@@ -219,7 +220,7 @@ export function SystemView() {
             <section className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-5">
               <div className="space-y-2">
                 <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                  {dict.system.languageLabel}
+                  <Cue name="site" tile />{dict.system.languageLabel}
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -248,7 +249,7 @@ export function SystemView() {
 
               <div className="space-y-2 pt-4 border-t border-[#E2E6ED] dark:border-[#242C3D]">
                 <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                  {dict.system.themeLabel}
+                  <Cue name="light" tile />{dict.system.themeLabel}
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -269,7 +270,7 @@ export function SystemView() {
                           : 'border-[#E2E6ED] dark:border-[#242C3D] text-[#111827] dark:text-[#F1F5F9]'
                       }`}
                     >
-                      {opt.label}
+                      <Cue name={opt.mode} />{opt.label}
                     </button>
                   ))}
                 </div>
@@ -277,7 +278,7 @@ export function SystemView() {
 
               <div className="space-y-2 pt-4 border-t border-[#E2E6ED] dark:border-[#242C3D]">
                 <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                  {dict.system.startSurfaceLabel}
+                  <Cue name="portal" tile />{dict.system.startSurfaceLabel}
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -297,7 +298,7 @@ export function SystemView() {
                           : 'border-[#E2E6ED] dark:border-[#242C3D] text-[#111827] dark:text-[#F1F5F9]'
                       }`}
                     >
-                      {opt.label}
+                      <Cue name={opt.value} />{opt.label}
                     </button>
                   ))}
                 </div>
@@ -307,7 +308,7 @@ export function SystemView() {
             {/* Today Visibility & Accessibility */}
             <section className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
               <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                {dict.system.homeModulesLabel}
+                <Cue name="today" tile />{dict.system.homeModulesLabel}
               </h2>
               <div className="space-y-2.5 text-sm">
                 {(
@@ -323,7 +324,7 @@ export function SystemView() {
                     key={item.key}
                     className="flex items-center justify-between gap-3 py-1.5 cursor-pointer"
                   >
-                    <span className="text-[#111827] dark:text-[#E2E8F0]">{item.label}</span>
+                    <span className="text-[#111827] dark:text-[#E2E8F0]"><Cue name={{showQuickCapture:'inbox',showPriorities:'tasks',showContinue:'resume',showQuickLaunch:'apps',showWorkspaces:'workspace'}[item.key]} />{item.label}</span>
                     <input
                       type="checkbox"
                       checked={state.preferences.homeVisibility[item.key]}
@@ -360,7 +361,7 @@ export function SystemView() {
           {/* Data Backup & Reset */}
           <section className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
             <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-              {dict.system.privacyDataLabel}
+              <Cue name="settings" tile />{dict.system.privacyDataLabel}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
               <button

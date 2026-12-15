@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import {
   ArrowUpRight,
   Bookmark,
@@ -262,14 +263,14 @@ export function BoardsView() {
                 <button
                   key={board.id}
                   type="button"
-                  onClick={() => setSelectedBoard(board.id)}
+                  aria-pressed={active} onClick={() => setSelectedBoard(board.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA]'
                       : 'text-[#475569] dark:text-[#94A3B8] hover:bg-[#F7F9FC] dark:hover:bg-[#1C2330] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  <span className="truncate">{board.label}</span>
+                  <span className="truncate"><Cue name={board.id} />{board.label}</span>
                   <span className="font-mono text-[11px] tabular-nums opacity-75">
                     {board.count}
                   </span>
@@ -611,7 +612,7 @@ export function BoardsView() {
                   ] as Array<[PortalStarterPresetId, string]>
                 ).map(([pid, label]) => (
                   <button
-                    key={pid}
+                    key={pid} aria-pressed={activePreset === pid}
                     type="button"
                     onClick={() => setStarterPreset(pid)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
@@ -620,7 +621,7 @@ export function BoardsView() {
                         : 'border-[#E2E6ED] dark:border-[#262F3D] text-[#475569] dark:text-[#94A3B8]'
                     }`}
                   >
-                    {label}
+                    <Cue name={pid} />{label}
                   </button>
                 ))}
                 <button

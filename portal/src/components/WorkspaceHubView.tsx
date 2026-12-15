@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import {
   Archive,
   ArrowDown,
@@ -618,9 +619,9 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
               {/* Daily Priorities */}
               {state.preferences.homeVisibility.showPriorities && (
                 <section className="space-y-4">
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      {dict.modes.prioritiesTitle}
+                      <Cue name="tasks" tile />{dict.modes.prioritiesTitle}
                     </h2>
                     <button
                       type="button"
@@ -744,9 +745,9 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
               {/* Continue & Activity History */}
               {state.preferences.homeVisibility.showContinue && (
                 <section className="pt-6 border-t border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      {dict.modes.continueTitle}
+                      <Cue name="resume" tile />{dict.modes.continueTitle}
                     </h2>
                     {state.activityHistory.length > 0 && (
                       <button
@@ -826,9 +827,9 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
             <div className="xl:col-span-5 xl:pl-8 xl:border-l xl:border-[#E2E6ED] dark:xl:border-[#242C3D] space-y-8">
               {state.preferences.homeVisibility.showQuickLaunch && (
                 <section className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      {dict.modes.quickLaunch}
+                      <Cue name="apps" tile />{dict.modes.quickLaunch}
                     </h2>
                     <button
                       type="button"
@@ -978,9 +979,9 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
               {/* Active Workspaces Summary */}
               {state.preferences.homeVisibility.showWorkspaces && (
                 <section className="pt-6 border-t border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      {dict.modes.activeWorkspacesTitle}
+                      <Cue name="workspace" tile />{dict.modes.activeWorkspacesTitle}
                     </h2>
                     <button
                       type="button"
@@ -1037,7 +1038,7 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" aria-hidden="true" />
                     <h2 className="font-display text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                      {dict.modes.recommendedTitle}
+                      <Cue name="favorites" tile />{dict.modes.recommendedTitle}
                     </h2>
                   </div>
 
@@ -1269,7 +1270,7 @@ export function WorkspaceHubView({ embedded = false }: { embedded?: boolean }) {
             <div className="space-y-3.5 pt-6 border-t border-[#E2E6ED] dark:border-[#242C3D]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                  {dict.modes.focusToolsTitle}
+                  <Cue name="focus" tile />{dict.modes.focusToolsTitle}
                 </h2>
                 <div className="flex items-center gap-3">
                   <button

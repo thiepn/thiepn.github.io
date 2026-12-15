@@ -1,3 +1,4 @@
+import { Cue } from './Cue';
 import {
   Check,
   Compass,
@@ -287,7 +288,7 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 bg-[var(--hub-bg)]/95 backdrop-blur-sm border-b border-[var(--hub-border)]">
       {/* Desktop 3-zone minimal header */}
-      <div className="hidden md:flex max-w-[1280px] mx-auto px-6 h-14 items-center justify-between gap-8">
+      <div className="hidden md:flex max-w-[1280px] mx-auto px-3 lg:px-6 h-14 items-center justify-between gap-2">
         {/* Zone 1: Brand Wordmark */}
         <a
           href="/"
@@ -303,7 +304,7 @@ export function TopBar() {
         {/* Zone 2: 4 Focused Lenses */}
         <nav
           aria-label={ct.launchpad.navPrimaryLabel}
-          className="flex items-center gap-8 text-sm font-medium"
+          className="hub-lenses flex items-center gap-2 text-sm font-medium"
         >
           {lensItems.map((item) => {
             const active = item.matches(route.section);
@@ -322,11 +323,11 @@ export function TopBar() {
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {item.label}
+                <Cue name={item.key} />{item.label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[#2563EB] dark:bg-[#3B82F6]"
+                    className="absolute inset-x-0 -bottom-[10px] h-[2px] bg-[#2563EB] dark:bg-[#3B82F6]"
                   />
                 )}
               </a>

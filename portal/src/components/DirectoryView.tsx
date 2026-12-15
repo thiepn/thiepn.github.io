@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Info, Pin, Search, Share2, Star, X } from 'lucide-react';
+import { Library, PenTool, Image, Wrench, Gamepad2, Play, Grid2x2, WifiOff, UserRoundMinus, ArrowUpRight, Check, Info, Pin, Search, Share2, Star, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useHub } from '../context/HubContext';
 import { getPublicApps } from '../data/registry';
@@ -164,7 +164,7 @@ export function DirectoryView() {
                   : 'border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] text-[#526071] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              {dict.directory.filterNoAccount}
+              <UserRoundMinus size={15} className="inline mr-1.5" aria-hidden="true" />{dict.directory.filterNoAccount}
             </button>
             <button
               type="button"
@@ -176,7 +176,7 @@ export function DirectoryView() {
                   : 'border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] text-[#526071] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              {dict.directory.filterOfflineOnly}
+              <WifiOff size={15} className="inline mr-1.5" aria-hidden="true" />{dict.directory.filterOfflineOnly}
             </button>
             <button
               type="button"
@@ -188,7 +188,7 @@ export function DirectoryView() {
                   : 'border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] text-[#526071] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              {dict.directory.filterFavorites}
+              <Star size={15} className="inline mr-1.5" aria-hidden="true" />{dict.directory.filterFavorites}
             </button>
 
             <label htmlFor="directory-sort" className="sr-only">
@@ -208,9 +208,10 @@ export function DirectoryView() {
         </div>
 
         {/* Category Segmented Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter by category">
+        <div className="flex items-center gap-1.5 flex-wrap pb-1" role="group" aria-label="Filter by category">
           {categories.map((cat) => {
             const active = category === cat;
+            const Icon = {all:Grid2x2, writing:PenTool, visual:Image, utilities:Wrench, study:Library, media:Play, games:Gamepad2}[cat];
             const label =
               cat === 'all' ? dict.directory.allCategories : pickText(CATEGORY_LABELS[cat], locale);
             return (
@@ -225,7 +226,7 @@ export function DirectoryView() {
                     : 'bg-[#F1F3F6] dark:bg-[#181E2B] text-[#526071] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {label}
+                <Icon className="inline mr-1.5" size={15} aria-hidden="true" />{label}
               </button>
             );
           })}
@@ -279,7 +280,7 @@ export function DirectoryView() {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-[#F8F9FB] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                      <div data-category={app.category} className="app-mark w-10 h-10 rounded-lg bg-[#F8F9FB] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
                         <AppIcon name={app.iconName} className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">

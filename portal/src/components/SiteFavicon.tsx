@@ -9,7 +9,7 @@ interface SiteFaviconProps {
 }
 
 export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps) {
-  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState('');
   const faviconUrl = getFaviconUrl(url);
 
   const initials = (badge?.trim() || name.trim().slice(0, 2)).toUpperCase();
@@ -26,10 +26,11 @@ export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps)
 
   return (
     <span
-      className={`${sizeClass} inline-flex items-center justify-center shrink-0 border border-[#E2E6ED] dark:border-[#262F3D] bg-[#F7F9FC] dark:bg-[#1C2330] text-[#0F172A] dark:text-[#F1F5F9] font-mono font-semibold overflow-hidden select-none`}
+      className={`${sizeClass} relative inline-flex items-center justify-center shrink-0 border border-[#E2E6ED] dark:border-[#262F3D] bg-[#F7F9FC] dark:bg-[#1C2330] text-[#0F172A] dark:text-[#F1F5F9] font-mono font-semibold overflow-hidden select-none`}
       aria-hidden="true"
     >
-      {faviconUrl && !failed ? (
+      {(!faviconUrl || loaded !== faviconUrl) && <span>{initials}</span>}
+      {faviconUrl && (
         <img
           src={faviconUrl}
           alt=""
@@ -37,11 +38,10 @@ export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps)
           height={size === 'lg' ? 24 : size === 'sm' ? 16 : 20}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className={`${imgSizeClass} object-contain`}
+          onLoad={() => setLoaded(faviconUrl)}
+          className={`${imgSizeClass} absolute object-contain ${loaded === faviconUrl ? "opacity-100" : "opacity-0"}`}
         />
-      ) : (
-        <span>{initials}</span>
+
       )}
     </span>
   );

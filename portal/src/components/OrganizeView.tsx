@@ -6,6 +6,8 @@ import {
   BookmarkPlus,
   CheckCircle2,
   Circle,
+  CalendarDays,
+  Flag,
   Columns3,
   Download,
   FilePlus2,
@@ -609,10 +611,10 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
                 {plannerViewMode === 'list' &&
                   (
                     [
-                      { id: 'open', label: dict.organize.allTasks },
-                      { id: 'today', label: dict.organize.todayAndOverdue },
-                      { id: 'high', label: dict.organize.highPriority },
-                      { id: 'completed', label: dict.organize.completedTasks },
+                      { id: 'open', icon: Circle, label: dict.organize.allTasks },
+                      { id: 'today', icon: CalendarDays, label: dict.organize.todayAndOverdue },
+                      { id: 'high', icon: Flag, label: dict.organize.highPriority },
+                      { id: 'completed', icon: CheckCircle2, label: dict.organize.completedTasks },
                     ] as const
                   ).map((f) => (
                     <button
@@ -626,7 +628,7 @@ export function OrganizeView({ embedded = false }: { embedded?: boolean }) {
                           : 'bg-[#F1F3F6] dark:bg-[#181E2B] text-[#526071] dark:text-[#94A3B8]'
                       }`}
                     >
-                      {f.label}
+                      <f.icon size={15} className="inline mr-1.5" aria-hidden="true" />{f.label}
                     </button>
                   ))}
               </div>

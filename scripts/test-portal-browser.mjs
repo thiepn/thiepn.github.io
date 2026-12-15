@@ -134,6 +134,7 @@ try {
     await page.locator('#hub-main').waitFor();
     await page.waitForFunction(()=>navigator.serviceWorker.controller !== null);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.equal(await page.locator('#portal-launchpad-heading + [role=tablist] [role=tab] .cue[aria-hidden=true]').count(),3);
     if(width===390) {
       await page.getByRole('button',{name:'Search web, @bangs, calc, apps...'}).click();
       const search=page.getByRole('dialog').locator('input').first();
@@ -147,8 +148,19 @@ try {
       await page.getByRole('dialog').getByText('Notes',{exact:true}).first().waitFor();
       await search.press('Escape');
       await page.getByRole('dialog').waitFor({state:'hidden'});
+      await page.getByRole('link',{name:'My Desk',exact:true}).click();
+      const tools = page.getByRole('button',{name:'Quick tools',exact:true});
+      await tools.waitFor();
+      assert((await tools.boundingBox()).y < 400);
+      await tools.click();
+      await page.waitForFunction(()=>document.activeElement?.id==='desk-tools');
+      assert.equal(await page.locator('#desk-tools nav a').count(),7);
+      await page.locator('[aria-controls=desk-content]').click();
+      await page.waitForFunction(()=>document.activeElement?.id==='desk-content' && scrollY===0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     }
     if(width===1280){
+      assert.equal(await page.locator('.hub-lenses a .cue[aria-hidden=true]').count(),4);
       const input=page.locator('#hub-main input:visible').first();
       await input.fill('Notes');
       await page.getByText('Notes',{exact:true}).first().waitFor();

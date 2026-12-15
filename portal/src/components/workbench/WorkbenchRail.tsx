@@ -1,4 +1,7 @@
+import { PORTAL_TRANSLATIONS } from '../../i18n/portalTranslations';
+import { Cue } from '../Cue';
 import {
+  ArrowUp,
   ArrowUpRight,
   FolderKanban,
   Globe,
@@ -90,21 +93,28 @@ export function WorkbenchRail() {
   };
 
   return (
-    <aside
+    <aside id="desk-tools" tabIndex={-1}
       aria-label={dict.hub.workbenchRailLabel}
-      className="w-full lg:w-[308px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] divide-y divide-[#E2E6ED] dark:divide-[#242C3D]"
+      className="scroll-mt-14 lg:order-first w-full lg:w-[308px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#E2E6ED] dark:border-[#242C3D] bg-white dark:bg-[#121620] divide-y divide-[#E2E6ED] dark:divide-[#242C3D]"
     >
+      <button type="button" className="lg:hidden flex items-center gap-2 p-4 text-sm font-medium"
+        aria-controls="desk-content" onClick={() => {
+          document.getElementById('desk-content')?.focus({preventScroll:true});
+          window.scrollTo({top:0});
+        }}>
+        <ArrowUp size={16} aria-hidden="true" />{PORTAL_TRANSLATIONS[locale].lenses.desk}
+      </button>
       <nav className="p-5 space-y-3" aria-label="THIEPN Account">
         <a href="/?desk" className="flex items-center justify-between font-semibold text-sm text-[#2563EB] dark:text-[#93C5FD]">
           {{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]} <span aria-hidden="true">→</span>
         </a>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+        <div className="account-links">
           {([
             ['tasks','Tasks','Aufgaben','할 일'], ['calendar','Calendar','Kalender','캘린더'],
             ['trackers','Trackers','Tracker','트래커'], ['documents','Documents','Dokumente','문서'],
             ['connections','Connections','Verbindungen','연결'], ['settings','Sync & backups','Sync & Backups','동기화 및 백업'],
           ] as const).map(([path,en,de,ko])=>(
-            <a key={path} href={`/home/${path}/`} className="hover:underline">{{en,de,ko}[locale]}</a>
+            <a key={path} href={`/home/${path}/`} ><Cue name={path} />{{en,de,ko}[locale]}</a>
           ))}
         </div>
       </nav>
@@ -112,7 +122,7 @@ export function WorkbenchRail() {
       <section className="p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#526071] dark:text-[#94A3B8]">
-            {dict.hub.focusChronometer}
+            <Cue name="focus" />{dict.hub.focusChronometer}
           </span>
           <button
             type="button"
@@ -205,7 +215,7 @@ export function WorkbenchRail() {
       <section className="p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#526071] dark:text-[#94A3B8]">
-            {dict.hub.quickCaptureHeading}
+            <Cue name="inbox" />{dict.hub.quickCaptureHeading}
           </span>
           <div className="inline-flex items-center gap-1 text-[11px]">
             {(
@@ -277,7 +287,7 @@ export function WorkbenchRail() {
       <section className="p-5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#526071] dark:text-[#94A3B8]">
-            {dict.hub.desksTitle}
+            <Cue name="workspace" />{dict.hub.desksTitle}
           </span>
           <button
             type="button"
@@ -325,7 +335,7 @@ export function WorkbenchRail() {
       <section className="p-5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#526071] dark:text-[#94A3B8]">
-            {dict.hub.launchDockHeading}
+            <Cue name="apps" />{dict.hub.launchDockHeading}
           </span>
           <button
             type="button"

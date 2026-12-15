@@ -1,3 +1,4 @@
+import { Cue } from '../Cue';
 import { suggestedApps, suggestionLabel } from '../../utils/continuity';
 import {
   ArrowRight,
@@ -751,7 +752,7 @@ export function UnifiedLaunchpad() {
             onClick={() => launchApp(app)}
             className="flex items-center gap-2.5 min-w-0 flex-1 py-2"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+            <span data-category={app.category} className="app-mark w-7 h-7 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
               <AppIcon name={app.iconName} className="w-3.5 h-3.5" />
             </span>
             <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate">
@@ -777,7 +778,7 @@ export function UnifiedLaunchpad() {
             onClick={() => launchApp(app)}
             className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-3 px-1 sm:px-3 py-2.5 sm:py-3 min-h-[76px] sm:min-h-[60px] text-center sm:text-left"
           >
-            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+            <span data-category={app.category} className="app-mark w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
               <AppIcon name={app.iconName} className="w-4 h-4" />
             </span>
             <div className="min-w-0 w-full sm:flex-1">
@@ -804,7 +805,7 @@ export function UnifiedLaunchpad() {
           onClick={() => launchApp(app)}
           className="flex flex-col items-center justify-center gap-1.5 px-1 sm:px-2 py-2.5 sm:py-3 min-h-[76px] text-center"
         >
-          <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA]">
+          <span data-category={app.category} className="app-mark w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#DBEAFE] dark:border-[#262F3D] flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA]">
             <AppIcon name={app.iconName} className="w-4 h-4" />
           </span>
           <span className="text-[10.5px] leading-tight sm:text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate w-full">
@@ -853,7 +854,7 @@ export function UnifiedLaunchpad() {
           <div
             role="tablist"
             aria-label={ct.launchpad.title}
-            className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--hub-border)] bg-[var(--hub-surface-subtle)]"
+            className="hub-choices items-center gap-0.5 p-0.5 rounded-lg border border-[var(--hub-border)] bg-[var(--hub-surface-subtle)]"
           >
             {tabs
               .filter((t) => t.show)
@@ -872,7 +873,7 @@ export function UnifiedLaunchpad() {
                         : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
-                    <span>{tab.label}</span>
+                    <Cue name={tab.id} /><span>{tab.label}</span>
                     <span className="font-mono text-[10px] opacity-70 tabular-nums">
                       {tab.count}
                     </span>
@@ -986,7 +987,7 @@ export function UnifiedLaunchpad() {
           </button>
           <button type="button" className="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline"
             onClick={() => navigate(activeContext?.kind === 'ws' ? '/workspaces/' + activeContext.id : '/workspaces')}>
-            {dict.modes.workspace} ↗
+            <Cue name="workspaces" />{dict.modes.workspace} <ArrowRight size={14} className="inline" aria-hidden="true" />
           </button>
           {customBoards.map((board) => {
             const ctxKey = `board:${board.id}`;
@@ -1003,7 +1004,7 @@ export function UnifiedLaunchpad() {
                     : 'border-[var(--hub-border)] bg-[var(--hub-surface)] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {board.name}
+                <Cue name="boards" />{board.name}
               </button>
             );
           })}
@@ -1022,7 +1023,7 @@ export function UnifiedLaunchpad() {
                     : 'border-[var(--hub-border)] bg-[var(--hub-surface)] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {ws.name}
+                <Cue name="workspace" />{ws.name}
               </button>
             );
           })}
@@ -1035,7 +1036,7 @@ export function UnifiedLaunchpad() {
           {/* Starter Preset Strip (only shown for new visitors before saving their own sites) */}
           {showStarterMode && !activeContext && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--hub-border)] bg-[var(--hub-surface)] text-xs">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="hub-presets flex flex-wrap items-center gap-x-1 gap-y-1">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
                   <Compass className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
                   <span>{pt.ultimate.dockStarterLabel}:</span>
@@ -1050,16 +1051,16 @@ export function UnifiedLaunchpad() {
                   const active = activePreset === pid;
                   return (
                     <button
-                      key={pid}
+                      key={pid} aria-pressed={active}
                       type="button"
                       onClick={() => setStarterPreset(pid)}
                       className={`font-medium transition-colors cursor-pointer ${
                         active
-                          ? 'text-[#2563EB] dark:text-[#60A5FA] underline underline-offset-4'
+                          ? 'text-[#2563EB] dark:text-[#60A5FA]'
                           : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                       }`}
                     >
-                      {label}
+                      <Cue name={pid} />{label}
                     </button>
                   );
                 })}
@@ -1124,7 +1125,7 @@ export function UnifiedLaunchpad() {
           {!activeContext && appsEnabled && !queryLower && suggestions.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {suggestionLabel(locale)}
+                <Cue name="favorites" />{suggestionLabel(locale)}
               </h3>
               <div className={gridClass}>
                 {suggestions.map(id => renderAppItem(getAppById(id)!, {showPinToggle:true}))}

@@ -1,3 +1,4 @@
+import { Cue } from '../Cue';
 import {
   ArrowUpRight,
   Bookmark,
@@ -503,7 +504,7 @@ export function PortalFeedsModule() {
               id="portal-feeds-heading"
               className="font-display text-base font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]"
             >
-              {pt.feeds.title}
+              <Cue name="feeds" tile />{pt.feeds.title}
             </h2>
             {activeTab !== 'saved' && feedState.fetchedAt && (
               <span className="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8] tabular-nums">
@@ -589,7 +590,7 @@ export function PortalFeedsModule() {
         <div
           role="tablist"
           aria-label={pt.feeds.title}
-          className="flex items-center gap-3.5 sm:gap-5 border-b border-[var(--hub-border)] overflow-x-auto no-scrollbar pr-1"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--hub-border)] overflow-x-auto no-scrollbar pr-1"
         >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -612,7 +613,7 @@ export function PortalFeedsModule() {
                     : 'border-transparent text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {tab.label}
+                <Cue name={tab.id} />{tab.label}
                 {count > 0 ? ` (${count})` : ''}
               </button>
             );

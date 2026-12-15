@@ -1,3 +1,4 @@
+import { Cue } from '../Cue';
 import { suggestionLabel } from '../../utils/continuity';
 import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useRef } from 'react';
@@ -364,7 +365,7 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
                         className="w-4 h-4 rounded accent-[#1D4ED8] cursor-pointer"
                       />
                       <span className="text-sm text-[#111827] dark:text-[#F1F5F9] truncate">
-                        {label}
+                        <Cue name={modId} />{label}
                       </span>
                     </label>
                     <div className="flex items-center gap-1 shrink-0">
