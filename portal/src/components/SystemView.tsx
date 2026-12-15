@@ -1,6 +1,10 @@
 import { Cue } from './Cue';
 import {
   Download,
+  History,
+  RotateCcw,
+  Search,
+  Unplug,
   ShieldCheck,
   Upload,
   Wifi,
@@ -134,7 +138,7 @@ export function SystemView() {
                 htmlFor="local-display-name"
                 className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]"
               >
-                {dict.system.accountLocalNameLabel}
+                <Cue name="account" />{dict.system.accountLocalNameLabel}
               </label>
               <input
                 id="local-display-name"
@@ -156,9 +160,9 @@ export function SystemView() {
       {tab === 'connections' && (
         <div className="space-y-4">
           <article className="p-6 rounded-xl bg-white dark:bg-[#121620] border border-[#E2E6ED] dark:border-[#242C3D] space-y-4">
-            <h2 className="font-display text-lg font-semibold">{dict.system.account}</h2>
+            <h2 className="font-display text-lg font-semibold"><Cue name="account" tile />{dict.system.account}</h2>
             <Suspense fallback={<p role="status">…</p>}><AccountPanel /></Suspense>
-            <a className="block text-sm underline" href="/home/connections/">{dict.system.connections} →</a>
+            <a className="block text-sm underline" href="/home/connections/"><Cue name="connections" />{dict.system.connections} →</a>
           </article>
           {connections.map((conn) => (
             <article
@@ -168,13 +172,17 @@ export function SystemView() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    {conn.category === 'search'
+                      ? <span className="cue cue-tile" aria-hidden="true"><Search /></span>
+                      : <Cue name={conn.category} tile />}
                     {conn.name}
                   </h2>
                   <p className="font-mono text-xs text-[#526071] dark:text-[#94A3B8]">
                     {conn.endpoint}
                   </p>
                 </div>
-                <div className="text-xs font-mono text-[#526071] dark:text-[#94A3B8]">
+                <div className="self-start inline-flex items-center gap-2 rounded-lg bg-[var(--hub-surface-subtle)] px-3 py-2 text-xs font-medium text-[var(--hub-muted)]">
+                  {conn.status === 'offline' ? <WifiOff size={15} aria-hidden="true" /> : <Unplug size={15} aria-hidden="true" />}
                   {conn.status === 'offline'
                     ? dict.system.offlineBadge
                     : dict.system.connectionsOptInStatus}
@@ -188,17 +196,17 @@ export function SystemView() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#E2E6ED] dark:border-[#242C3D] text-xs">
                 <div>
                   <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1.5">
-                    {dict.system.connectionsCapabilities}
+                    <Cue name="utilities" />{dict.system.connectionsCapabilities}
                   </div>
-                  <ul className="space-y-1 text-[#526071] dark:text-[#94A3B8]">
+                  <ul className="list-disc pl-4 space-y-1 text-[#526071] dark:text-[#94A3B8]">
                     {conn.capabilities.map((cap, i) => (
-                      <li key={i}>· {pickText(cap, locale)}</li>
+                      <li key={i}>{pickText(cap, locale)}</li>
                     ))}
                   </ul>
                 </div>
                 <div>
                   <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1.5">
-                    {dict.system.connectionsPermissions}
+                    <ShieldCheck className="inline mr-1.5" size={16} aria-hidden="true" />{dict.system.connectionsPermissions}
                   </div>
                   <p className="font-mono text-[#526071] dark:text-[#94A3B8]">
                     {conn.permissionsGranted.length > 0
@@ -389,12 +397,14 @@ export function SystemView() {
                 <span>{dict.system.importBackup}</span>
               </button>
 
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hub-border)] pt-4">
               <button
                 type="button"
                 onClick={clearHistory}
                 className="px-4 py-2.5 rounded-lg border border-[#E2E6ED] dark:border-[#242C3D] text-xs font-medium text-[#526071] hover:text-[#111827] dark:hover:text-[#F1F5F9] cursor-pointer"
               >
-                {dict.modes.clearHistory}
+                <History className="inline mr-1.5" size={15} aria-hidden="true" />{dict.modes.clearHistory}
               </button>
 
               {!confirmReset ? (
@@ -403,10 +413,10 @@ export function SystemView() {
                   onClick={() => setConfirmReset(true)}
                   className="px-4 py-2.5 rounded-lg border border-[#B91C1C]/40 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
                 >
-                  {dict.system.resetPrefs}
+                  <RotateCcw className="inline mr-1.5" size={15} aria-hidden="true" />{dict.system.resetPrefs}
                 </button>
               ) : (
-                <div className="inline-flex items-center gap-2">
+                <div className="inline-flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -475,7 +485,7 @@ export function SystemView() {
                 <div className="font-semibold text-[#15803D] dark:text-[#4ADE80]">
                   {dict.system.offlineAvailableTitle}
                 </div>
-                <ul className="space-y-1 text-[#526071] dark:text-[#94A3B8]">
+                <ul className="list-disc pl-4 space-y-1 text-[#526071] dark:text-[#94A3B8]">
                   {dict.system.offlineAvailableItems.map((line, i) => (
                     <li key={i}>· {line}</li>
                   ))}
@@ -485,7 +495,7 @@ export function SystemView() {
                 <div className="font-semibold text-[#B45309] dark:text-[#FBBF24]">
                   {dict.system.offlineRequiresNetTitle}
                 </div>
-                <ul className="space-y-1 text-[#526071] dark:text-[#94A3B8]">
+                <ul className="list-disc pl-4 space-y-1 text-[#526071] dark:text-[#94A3B8]">
                   {dict.system.offlineRequiresNetItems.map((line, i) => (
                     <li key={i}>· {line}</li>
                   ))}

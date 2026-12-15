@@ -1,3 +1,5 @@
+import { ArrowRight, ArrowUpRight, Monitor, RefreshCw } from 'lucide-react';
+import { Cue } from './Cue';
 import { useLayoutEffect, useRef } from 'react';
 import { managedAccountEnabled, setupHubAccount } from '../../../src/scripts/hub-account';
 import { useHub } from '../context/HubContext';
@@ -56,12 +58,27 @@ export default function AccountPanel() {
   return (
     <div className="space-y-3">
       <div ref={host} />
-      <p className="text-sm text-[#526071] dark:text-[#94A3B8]">{dict.system.accountLocalSessionBody}</p>
-      <div className="flex flex-wrap gap-4 text-sm text-[#1D4ED8] dark:text-[#93C5FD]">
-        <a href="/?desk">{{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]}</a>
-        <a href="/home/settings/">{{en:'Sync & backups',de:'Sync & Backups',ko:'동기화 및 백업'}[locale]}</a>
-        <a href="https://account.thiepn.dev/" rel="noreferrer">{dict.gateway.accountPortalLink}</a>
+      <div className="account-destinations">
+        <a href="/?desk">
+          <Cue name="workspace" tile />
+          <span>{{en:'Account workspace',de:'Konto-Arbeitsbereich',ko:'계정 작업 공간'}[locale]}</span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </a>
+        <a href="/home/settings/">
+          <span className="cue cue-tile" data-tone="violet" aria-hidden="true"><RefreshCw /></span>
+          <span>{{en:'Sync & backups',de:'Sync & Backups',ko:'동기화 및 백업'}[locale]}</span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </a>
+        <a href="https://account.thiepn.dev/" rel="noreferrer">
+          <Cue name="account" tile />
+          <span>{dict.gateway.accountPortalLink}</span>
+          <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
       </div>
+      <p className="flex items-start gap-2 text-sm text-[var(--hub-muted)]">
+        <Monitor className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
+        {dict.system.accountLocalSessionBody}
+      </p>
     </div>
   );
 }

@@ -5,6 +5,31 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH}
 const origin = process.env.PORTAL_TEST_ORIGIN ?? 'http://localhost:4195';
 assert(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
 try {
+  // Check account navigation without contacting the identity provider.
+  {
+    const context = await browser.newContext({serviceWorkers:'block',viewport:{width:360,height:800}});
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin
+      ? route.continue() : route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(origin+'/account/',{waitUntil:'domcontentloaded'});
+    const links = page.locator('.account-destinations a');
+    await links.first().waitFor();
+    assert.deepEqual(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
+      ['/?desk','/home/settings/','https://account.thiepn.dev/']);
+    const panel = await page.locator('[data-hub-account]').elementHandle();
+    await page.getByRole('tab',{name:'Connections',exact:true}).click();
+    await page.locator('a[href="/home/connections/"]').waitFor();
+    await page.waitForFunction(node => node.isConnected, panel);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
+    await page.getByRole('tab',{name:'Settings',exact:true}).click();
+    const reset = page.getByRole('button',{name:'Reset local preferences',exact:true});
+    await reset.click();
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    await reset.waitFor();
+    await context.close();
+    console.log('Account links, session control reuse and reset cancellation passed');
+  }
   // Synthetic, isolated local records exercise context persistence and exact document resume.
   {
     const context = await browser.newContext({serviceWorkers:'block'});

@@ -1,6 +1,6 @@
 import { Cue } from '../Cue';
 import { suggestionLabel } from '../../utils/continuity';
-import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Grid2x2, LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useRef } from 'react';
 import { useHub } from '../../context/HubContext';
 import { CONVERGENCE_TRANSLATIONS } from '../../i18n/convergenceTranslations';
@@ -60,6 +60,7 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
     },
   ];
 
+  const viewIcons = {grid: Grid2x2, tiles: LayoutGrid, list: List};
   const launcherViewOptions: Array<{ id: PortalLauncherView; label: string }> = [
     { id: 'grid', label: ct.launchpad.viewGrid },
     { id: 'tiles', label: ct.launchpad.viewTiles },
@@ -134,7 +135,7 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
                           : 'text-[#111827] dark:text-[#F1F5F9]'
                       }`}
                     >
-                      {opt.title}
+                      <Cue name={opt.id === 'balanced' ? 'desk' : opt.id} />{opt.title}
                     </div>
                     <div className="text-[11px] text-[#526071] dark:text-[#94A3B8] mt-0.5 leading-snug">
                       {opt.desc}
@@ -175,7 +176,9 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
                 {ct.customize.launcherViewHeading}
               </div>
               <div className="flex p-1 rounded-lg bg-[#F1F3F6] dark:bg-[#181E2B] border border-[#E2E6ED] dark:border-[#242C3D]">
-                {launcherViewOptions.map((opt) => (
+                {launcherViewOptions.map((opt) => {
+                  const Icon = viewIcons[opt.id];
+                  return (
                   <button
                     key={opt.id}
                     type="button"
@@ -187,9 +190,10 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
                         : 'text-[#526071] dark:text-[#94A3B8]'
                     }`}
                   >
-                    {opt.label}
+                    <Icon className="inline mr-1" size={15} aria-hidden="true" />{opt.label}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

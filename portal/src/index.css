@@ -195,3 +195,25 @@ html.reduce-motion *::after {
   }
   .desk-tabs button { text-align:start; white-space:normal; min-height:42px }
 }
+
+.account-destinations {
+  display: grid;
+  gap: 6px;
+}
+.account-destinations a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--hub-border);
+  border-radius: 10px;
+  font-size: .875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.account-destinations a > svg { color: var(--hub-muted) }
+.account-destinations a:is(:hover, :focus-visible) {
+  background: var(--hub-surface-subtle);
+  border-color: var(--hub-accent);
+}
