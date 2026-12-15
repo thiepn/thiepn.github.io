@@ -31,5 +31,6 @@ test('legacy hidden shortcuts are suppressed without rewriting original preferen
   await page.goto('/apps/');
   await page.getByRole('button',{name:'Use my selected 8 shortcuts'}).click();
   await page.goto('/home/');
+  await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
   expect(await page.locator('[data-launch]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-launch')))).toEqual([...PROPOSED_QUICK_SHORTCUT_IDS]);
 });

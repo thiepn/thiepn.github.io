@@ -105,6 +105,8 @@ test('Hide Home clears results; Show Home and reload do not restore them', async
   await fixture(page); await seed(page); await connect(page);
   await page.getByRole('button',{name:'Hide personal content',exact:true}).click(); await expect(page.locator('[data-library-items]')).toBeEmpty();
   await page.getByRole('button',{name:'Show personal content',exact:true}).click(); await expect(page.locator('[data-library-items]')).toBeEmpty();
+  await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+  await expect(page).toHaveURL(HUB+'/home/');
   await page.reload(); await expect(page).toHaveURL(HUB+'/?desk');
   await expect(page.locator('[data-workspace]')).toBeVisible();
   await expect(page.locator('[data-library-items]')).toHaveCount(0);
@@ -149,8 +151,13 @@ test('forged parent-window result does not replace owner progress', async ({page
 });
 test('identity transition erases device results without transferring consent to an account', async ({page}) => {
   await fixture(page); await seed(page); await connect(page);
+  const previous = await page.locator('[data-library-items]').elementHandle();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('hub:identity',{detail:{status:'signed-in',id:'different-fictional-owner'}})));
-  await expect(page.locator('[data-library-items]')).toBeEmpty(); await expect(page.locator('iframe')).toHaveCount(0);
+  // The host is removed on identity change. Inspect its actual detached content as well.
+  await expect(page.locator('[data-library-items]')).toHaveCount(0);
+  expect(await previous!.evaluate(node => node.childNodes.length)).toBe(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(book.title);
 });
 test('absent native databases are empty without persisting new databases', async ({page}) => {
   await fixture(page); await page.evaluate(({KEY,grant})=>localStorage.setItem(KEY,JSON.stringify(grant)),{KEY,grant});

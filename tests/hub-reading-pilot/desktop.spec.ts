@@ -65,5 +65,18 @@ test('connection controls stay busy during a delayed check and exit cancels it',
  await expect(page.locator('[data-library-items]')).toBeEmpty();await expect(page.locator('iframe')).toHaveCount(0);
 });
 test('closing the reading dialog clears its snapshot and owner frame',async({page})=>{
- await fixture(page);await seed(page);await connect(page);await page.locator('[data-account-dialog] [data-action=close-account]').click();await expect(page.locator('iframe')).toHaveCount(0);await expect(page.locator('[data-library-items]')).toBeEmpty();await page.locator('.ws-topbar [data-action=account]').click();await expect(page.locator('[data-private-library]')).toBeHidden();await expect(page.locator('[data-library-items]')).toBeEmpty();
+ await fixture(page);await seed(page);await connect(page);
+ const items=page.locator('[data-library-items]');
+ await expect(items).toContainText(book.title);
+ const previous=await items.elementHandle();
+ await page.locator('[data-account-dialog] [data-action=close-account]').click();
+ await expect(page.locator('iframe')).toHaveCount(0);
+ await expect(items).toHaveCount(0);
+ expect(await previous!.evaluate(node=>node.childNodes.length)).toBe(0);
+ await expect(page.locator('body')).not.toContainText(book.title);
+ await page.locator('.ws-topbar [data-action=account]').click();
+ await expect(page.locator('[data-private-library]')).toBeHidden();
+ await expect(items).toHaveCount(0);
+ expect(await previous!.evaluate(node=>node.childNodes.length)).toBe(0);
+
 });

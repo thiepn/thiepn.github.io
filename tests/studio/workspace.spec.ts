@@ -1,3 +1,4 @@
+import { createServer, get } from 'node:http';
 import { HUB_VISIBLE_APP_IDS, isHubVisibleApp } from '../../src/lib/workspace/visible-apps';
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -109,7 +110,10 @@ test('future saved documents are exported for recovery and never overwritten',as
 });
 test('the public workspace shell reloads offline without caching auth or connections',async({page,context,browserName})=>{
  test.skip(browserName!=='chromium','Chromium offline shell scenario');await ready(page);await task(page,'Offline task');
- await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);await page.reload();await expect(page.locator('.ws-task-title')).toHaveText('Offline task');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await expect(page.locator('.ws-task-title')).toHaveText('Offline task');
+ await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await context.setOffline(true);await page.reload();await expect(page.locator('.ws-task-title')).toHaveText('Offline task');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
  const cached=await page.evaluate(async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('thiepn-workspace-'))!);return (await cache.keys()).map(r=>new URL(r.url).pathname);});expect(cached).not.toContain('/home/auth/callback/');expect(cached).not.toContain('/home/connections/');expect(cached.filter(p=>/auth\/v1|rest\/v1/.test(p))).toEqual([]);await context.setOffline(false);
 });
 test('populated workspace remains readable and keyboard scrollable in both themes',async({page})=>{
@@ -246,13 +250,32 @@ test('draft autosave cannot move Capture away during a pointer press',async({pag
  await page.reload();await expect(page.locator('[data-widget-type=continue]')).toContainText('Capture through autosave');
 });
 
-for (const width of [390,1280]) test('My Desk opens scoped tools without exposing workspace records on the launcher '+width,async({page,context})=>{
+for (const width of [390,1280]) test('My Desk opens scoped tools without exposing workspace records on the launcher '+width,async({page,context,browserName,baseURL})=>{
+ // WebKit's offline emulation aborts navigation before dispatching a service worker fetch.
+ // Give this test its own origin and shut down the actual HTTP listener instead.
+ const server=browserName==='webkit'?createServer((req,res)=>{
+   const target=new URL(req.url!,baseURL);
+   if(target.origin!==baseURL){ res.writeHead(403).end(); return; }
+   const upstream=get(target, response=>{
+     res.writeHead(response.statusCode!,response.headers);
+     response.pipe(res);
+   });
+   upstream.on('error',()=>res.destroy());
+ }):null;
+ try {
+ if(server) await new Promise<void>((resolve,reject)=>{
+   server.once('error',reject);
+   server.listen(0,'127.0.0.1',resolve);
+ });
+ const address=server?.address();
+ const origin=address && typeof address!=='string' ? 'http://127.0.0.1:'+address.port : baseURL!;
+
  await page.setViewportSize({width,height:844});
- await page.goto('/home/');
- await expect(page).toHaveURL('http://127.0.0.1:4321/?desk');
+ await page.goto(origin+'/home/');
+ await expect(page).toHaveURL(origin+'/?desk');
  await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
  await page.waitForFunction(()=>navigator.serviceWorker.controller);
- await page.goto('/today/');
+ await page.goto(origin+'/today/');
  const tools=page.getByRole('navigation',{name:'THIEPN Account',exact:true});
  await expect(tools.getByRole('link')).toHaveCount(7);
  await tools.getByRole('link',{name:'Account workspace',exact:true}).click();
@@ -260,10 +283,19 @@ for (const width of [390,1280]) test('My Desk opens scoped tools without exposin
  await expect(page.locator('[data-private-library], #hub-main')).toHaveCount(0);
  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/portal-assets/launcher-')))).toBe(false);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
- await context.setOffline(true);
+ if(server){
+   const closed=new Promise<void>(resolve=>server.close(()=>resolve()));
+   server.closeAllConnections();
+   await closed;
+   await expect(context.request.get(origin+'/')).rejects.toThrow(/ECONNREFUSED/);
+ } else await context.setOffline(true);
  await page.reload();
  await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
- await page.goto('/');
+ await page.goto(origin+'/');
  await expect(page.locator('#hub-main')).toBeVisible();
  await expect(page.locator('[data-workspace], [data-reading-shell]')).toHaveCount(0);
+ } finally {
+   server?.closeAllConnections();
+   if(server?.listening) server.close();
+ }
 });
