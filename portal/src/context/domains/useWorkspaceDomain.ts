@@ -1,3 +1,4 @@
+import { withContext } from '../../utils/store';
 import { browserStorage } from '../../utils/browserStorage';
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { getPublicApps } from '../../data/registry';
@@ -68,11 +69,7 @@ export function useWorkspaceDomain({
       const ws = createWorkspaceRecord(name, purpose, description, appIds);
       setState((prev) =>
         recordActivity(
-          {
-            ...prev,
-            workspaces: [ws, ...prev.workspaces],
-            activeWorkspaceId: ws.id,
-          },
+          withContext({...prev, workspaces: [ws, ...prev.workspaces]}, 'ws:' + ws.id),
           {
             kind: 'workspace_visit',
             title: ws.name,
@@ -109,9 +106,7 @@ export function useWorkspaceDomain({
       setState((prev) =>
         recordActivity(
           {
-            ...prev,
-            workspaces: [ws, ...prev.workspaces],
-            activeWorkspaceId: ws.id,
+            ...withContext({...prev, workspaces:[ws,...prev.workspaces]}, 'ws:' + ws.id),
             plannerTasks: [...starterTasks, ...prev.plannerTasks],
           },
           {
@@ -188,11 +183,9 @@ export function useWorkspaceDomain({
           prev.activeWorkspaceId === id
             ? nextWorkspaces.find((w) => !w.archived)?.id ?? null
             : prev.activeWorkspaceId;
-        return {
-          ...prev,
-          workspaces: nextWorkspaces,
-          activeWorkspaceId: nextActive,
-        };
+        const next = {...prev, workspaces: nextWorkspaces};
+        return prev.activeWorkspaceId === id || prev.preferences.portal?.activeContextId === 'ws:' + id
+          ? withContext(next, nextActive ? 'ws:' + nextActive : null) : next;
       });
       if (target) {
         showToast(`${dict.toasts.workspaceArchived}: "${target.name}"`, () => {
@@ -208,13 +201,12 @@ export function useWorkspaceDomain({
 
   const restoreWorkspace = useCallback(
     (id: string) => {
-      setState((prev) => ({
+      setState((prev) => withContext({
         ...prev,
         workspaces: prev.workspaces.map((w) =>
           w.id === id ? { ...w, archived: false, updatedAt: new Date().toISOString() } : w
         ),
-        activeWorkspaceId: id,
-      }));
+      }, 'ws:' + id));
     },
     [setState]
   );
@@ -233,7 +225,7 @@ export function useWorkspaceDomain({
     (id: string | null) => {
       setState((prev) => {
         const ws = prev.workspaces.find((w) => w.id === id);
-        const updated = { ...prev, activeWorkspaceId: id };
+        const updated = withContext(prev, id ? 'ws:' + id : null);
         if (!ws) return updated;
         return recordActivity(updated, {
           kind: 'workspace_visit',
@@ -264,7 +256,10 @@ export function useWorkspaceDomain({
         return { ok: false, error: parsed.error };
       }
       const newWorkspaceId = createId('ws');
-      setState((prev) => mergeImportedWorkspaceBundle(prev, parsed.bundle, newWorkspaceId).nextState);
+      setState(prev => withContext(
+        mergeImportedWorkspaceBundle(prev, parsed.bundle, newWorkspaceId).nextState,
+        'ws:' + newWorkspaceId
+      ));
       showToast(`${dict.toasts.workspaceImported}: "${parsed.bundle.workspace.name}"`);
       return { ok: true, workspaceId: newWorkspaceId };
     },

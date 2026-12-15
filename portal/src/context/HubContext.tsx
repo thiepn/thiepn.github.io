@@ -1,3 +1,4 @@
+import { withContext } from '../utils/store';
 import {loadLocale} from '../i18n/load';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BUILT_IN_FLOWS, getAppById } from '../data/registry';
@@ -220,12 +221,6 @@ export function HubProvider({ children, snapshot, query }: {
     const parsed = parseHubRoute(path);
     setRoute(parsed);
     setInspectedAppId(parsed.appId ?? null);
-    if (parsed.workspaceId) {
-      setState((prev) => ({
-        ...prev,
-        activeWorkspaceId: parsed.workspaceId ?? prev.activeWorkspaceId,
-      }));
-    }
     if (typeof window !== 'undefined') {
       try {
         const dest = ['/apps','/directory','/inbox','/flows','/about'].includes(parsed.path)
@@ -439,6 +434,14 @@ export function HubProvider({ children, snapshot, query }: {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Apply workspace deep links on first load, navigation and browser history.
+  useEffect(() => {
+    const id = route.workspaceId;
+    if (!id) return;
+    setState(prev => prev.workspaces.some(w => w.id === id && !w.archived)
+      ? withContext(prev, 'ws:' + id) : prev);
+  }, [route.workspaceId]);
 
   // Browser history sync
   useEffect(() => {

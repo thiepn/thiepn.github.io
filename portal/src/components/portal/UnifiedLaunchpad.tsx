@@ -1,3 +1,4 @@
+import { suggestedApps, suggestionLabel } from '../../utils/continuity';
 import {
   ArrowRight,
   Compass,
@@ -63,6 +64,7 @@ type LaunchableEntry =
 export function UnifiedLaunchpad() {
   const {
     state,
+    dict,
     locale,
     portalPrefs,
     updatePortalPrefs,
@@ -155,7 +157,7 @@ export function UnifiedLaunchpad() {
     return null;
   }, [activeContextId, customBoards, activeWorkspaces]);
 
-  const hasContextOptions = customBoards.length > 0 || activeWorkspaces.length > 0;
+
 
   // Uncapped favorites / pinned websites (scoped when a context is active)
   const favoriteSites = useMemo<ExternalSite[]>(() => {
@@ -214,6 +216,7 @@ export function UnifiedLaunchpad() {
       .filter((a): a is AppDefinition => Boolean(a));
   }, [appsEnabled, activeContext, state.pinnedAppIds, activePreset]);
 
+  const suggestions = suggestedApps(state, pinnedApps.map(app => app.id));
   const queryLower = filterQuery.trim().toLowerCase();
 
   const filteredFavoriteSites = useMemo(() => {
@@ -959,7 +962,7 @@ export function UnifiedLaunchpad() {
       </div>
 
       {/* Lightweight Contextual Switcher (scopes Launchpad, Today tasks & Continue in 1 click) */}
-      {hasContextOptions && activeTab === 'favorites' && (
+      {activeTab === 'favorites' && (
         <div
           role="group"
           aria-label={ct.launchpad.contextSpacesLabel}
@@ -980,6 +983,10 @@ export function UnifiedLaunchpad() {
             }`}
           >
             {ct.launchpad.contextAll}
+          </button>
+          <button type="button" className="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+            onClick={() => navigate(activeContext?.kind === 'ws' ? '/workspaces/' + activeContext.id : '/workspaces')}>
+            {dict.modes.workspace} ↗
           </button>
           {customBoards.map((board) => {
             const ctxKey = `board:${board.id}`;
@@ -1111,6 +1118,17 @@ export function UnifiedLaunchpad() {
               {filteredPinnedApps.map((app) =>
                 renderAppItem(app, { draggable: !activeContext, showPinToggle: true })
               )}
+            </div>
+          )}
+
+          {!activeContext && appsEnabled && !queryLower && suggestions.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {suggestionLabel(locale)}
+              </h3>
+              <div className={gridClass}>
+                {suggestions.map(id => renderAppItem(getAppById(id)!, {showPinToggle:true}))}
+              </div>
             </div>
           )}
 

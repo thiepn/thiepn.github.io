@@ -1,3 +1,4 @@
+import { withContext } from '../../utils/store';
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { PRODUCTIVITY_TRANSLATIONS } from '../../i18n/productivityTranslations';
 import type { Dictionary } from '../../i18n/translations';
@@ -251,8 +252,7 @@ export function useFocusTimerDomain({
         );
         const tools = ws.appIds.length > 0 ? ws.appIds.slice(0, 6) : ['notes', 'manuscript'];
         return {
-          ...prev,
-          activeWorkspaceId: ws.id,
+          ...withContext(prev, 'ws:' + ws.id),
           focusSession: {
             ...prev.focusSession,
             activeTaskId: openTask?.id,

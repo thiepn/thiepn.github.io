@@ -1,3 +1,4 @@
+import { workspaceScope } from '../utils/continuity';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -94,6 +95,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     openUtilitiesDrawer,
   } = useHub();
 
+  const workspaceId = workspaceScope(state) ?? undefined;
   const pt = PORTAL_TRANSLATIONS[locale];
   const ct = CONVERGENCE_TRANSLATIONS[locale];
   const prod = PRODUCTIVITY_TRANSLATIONS[locale];
@@ -367,10 +369,10 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
         navigate('/inbox');
         break;
       case 'quick_capture':
-        captureToInbox({ kind: 'note', title: act.text });
+        captureToInbox({ workspaceId, kind: 'note', title: act.text });
         break;
       case 'quick_task':
-        addTask({ title: act.text, priority: 'medium' });
+        addTask({ workspaceId, title: act.text, priority: 'medium' });
         showToast(`${pt.daily.addTaskBtn}: "${act.text}"`);
         break;
       case 'set_locale':
@@ -397,6 +399,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     if (intent.kind === 'task') {
       addTask({
         title: intent.title,
+        workspaceId,
         priority: intent.priority,
         dueDate: intent.dueDate,
         dueTime: intent.dueTime,
@@ -405,6 +408,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
       showToast(`${prod.smartCapture.capturedTaskToast}: "${intent.title}"`);
     } else if (intent.kind === 'block') {
       addTimeBlock({
+        workspaceId,
         date: intent.date,
         startMinutes: intent.startMinutes,
         endMinutes: intent.endMinutes,

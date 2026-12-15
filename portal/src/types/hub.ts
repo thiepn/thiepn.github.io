@@ -465,6 +465,7 @@ export interface PortalPreferences {
   mutedNewsKeywords?: string[];
   lastBackupAt?: string;
   showContinueStrip?: boolean;
+  suggestApps?: boolean;
 }
 
 export interface HomeVisibilityPrefs {

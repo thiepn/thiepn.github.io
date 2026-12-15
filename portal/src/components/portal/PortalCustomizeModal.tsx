@@ -1,3 +1,4 @@
+import { suggestionLabel } from '../../utils/continuity';
 import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useRef } from 'react';
 import { useHub } from '../../context/HubContext';
@@ -325,6 +326,17 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
                 type="checkbox"
                 checked={portalPrefs.showContinueStrip !== false}
                 onChange={(e) => updatePortalPrefs({ showContinueStrip: e.target.checked })}
+                className="w-4 h-4 rounded accent-[#1D4ED8] cursor-pointer"
+              />
+            </label>
+            <label className="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+              <span className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+                {suggestionLabel(locale)}
+              </span>
+              <input
+                type="checkbox"
+                checked={portalPrefs.suggestApps !== false}
+                onChange={(e) => updatePortalPrefs({ suggestApps: e.target.checked })}
                 className="w-4 h-4 rounded accent-[#1D4ED8] cursor-pointer"
               />
             </label>

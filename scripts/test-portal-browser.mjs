@@ -5,6 +5,48 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH}
 const origin = process.env.PORTAL_TEST_ORIGIN ?? 'http://localhost:4195';
 assert(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
 try {
+  // Synthetic, isolated local records exercise context persistence and exact document resume.
+  {
+    const context = await browser.newContext({serviceWorkers:'block'});
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>localStorage.getItem('thiepn_hub_v1_state'));
+    await page.evaluate(()=>{
+      const key='thiepn_hub_v1_state';
+      const state=JSON.parse(localStorage.getItem(key));
+      const now=new Date().toISOString();
+      state.workspaces=['Alpha','Beta'].map(name=>({
+        id:name,name,purpose:'research',description:'',appIds:['notes'],links:[],flowIds:[],
+        archived:false,createdAt:now,updatedAt:now
+      }));
+      state.localDocuments=state.workspaces.map(({id})=>({
+        id:'d'+id,title:'Draft '+id,content:'Content '+id,summary:'Draft',tags:[],workspaceId:id,
+        ownerScope:'local-guest',createdAt:now,updatedAt:now,revisions:[]
+      }));
+      state.pinnedAppIds=['notes'];
+      state.favoriteAppIds=['gomoku'];
+      localStorage.setItem(key,JSON.stringify(state));
+    });
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByText('Suggested apps',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Beta',exact:true}).click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('thiepn_hub_v1_state')).activeWorkspaceId==='Beta');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Beta',pressed:true,exact:true}).waitFor();
+    assert.equal(await page.getByText('Suggested apps',{exact:true}).count(),0);
+    assert.equal(await page.getByText('Draft Alpha',{exact:true}).count(),0);
+    const input=page.locator('#portal-hero-omnibox');
+    await input.fill('+ Review findings');
+    await input.press('Enter');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('thiepn_hub_v1_state')).plannerTasks.some(
+      task=>task.title==='Review findings' && task.workspaceId==='Beta'));
+    await page.getByText('Draft Beta',{exact:true}).first().click();
+    await page.waitForFunction(()=>location.pathname.startsWith('/documents') &&
+      [...document.querySelectorAll('textarea')].some(el=>el.value==='Content Beta'));
+    await context.close();
+    console.log('Suggestions, workspace capture and exact document resume passed');
+  }
   // Delay ranking until after Enter. Never fall through to a web search.
   {
     const context = await browser.newContext({serviceWorkers:'block'});

@@ -1038,6 +1038,7 @@ function validatePreferences(raw: unknown): ValidationResult<HubPreferences> {
     if (p.omniboxHintsDismissed !== undefined && typeof p.omniboxHintsDismissed !== 'boolean') {
       return { ok: false, error: 'Invalid preferences.portal.omniboxHintsDismissed.' };
     }
+    if (p.suggestApps !== undefined && typeof p.suggestApps !== "boolean") return {ok:false, error:"Invalid suggestApps"};
     if (p.showContinueStrip !== undefined && typeof p.showContinueStrip !== 'boolean') {
       return { ok: false, error: 'Invalid preferences.portal.showContinueStrip.' };
     }
@@ -1146,6 +1147,7 @@ function validatePreferences(raw: unknown): ValidationResult<HubPreferences> {
         (p.briefIncludeCustomRss as boolean | undefined) ?? portalDefaults.briefIncludeCustomRss,
       mutedNewsKeywords,
       lastBackupAt: isNonEmptyString(p.lastBackupAt) ? p.lastBackupAt.trim() : undefined,
+      suggestApps: p.suggestApps !== false,
       showContinueStrip:
         (p.showContinueStrip as boolean | undefined) ?? portalDefaults.showContinueStrip,
     };

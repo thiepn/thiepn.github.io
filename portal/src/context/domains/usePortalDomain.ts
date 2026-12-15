@@ -1,3 +1,5 @@
+import { withContext } from '../../utils/store';
+import { workspaceScope } from '../../utils/continuity';
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { getAppById } from '../../data/registry';
 import { CONVERGENCE_TRANSLATIONS } from '../../i18n/convergenceTranslations';
@@ -81,7 +83,8 @@ export function usePortalDomain({
       launcherTab: raw.launcherTab ?? defaults.launcherTab,
       newsCompact: raw.newsCompact ?? defaults.newsCompact,
       autoFocusOmnibox: raw.autoFocusOmnibox ?? defaults.autoFocusOmnibox,
-      activeContextId: raw.activeContextId ?? null,
+      activeContextId: raw.activeContextId?.startsWith('board:') ? raw.activeContextId :
+        workspaceScope(state) ? 'ws:' + workspaceScope(state) : null,
       omniboxHintsDismissed: raw.omniboxHintsDismissed ?? false,
       briefTopics:
         Array.isArray(raw.briefTopics) && raw.briefTopics.length > 0
@@ -92,7 +95,7 @@ export function usePortalDomain({
       lastBackupAt: raw.lastBackupAt,
       showContinueStrip: raw.showContinueStrip ?? true,
     };
-  }, [state.preferences.portal]);
+  }, [state.preferences.portal, state.activeWorkspaceId, state.workspaces]);
 
   const updatePortalPrefs = useCallback(
     (patch: Partial<PortalPreferences>) => {
@@ -833,9 +836,9 @@ export function usePortalDomain({
 
   const setActiveContextId = useCallback(
     (contextId: string | null) => {
-      updatePortalPrefs({ activeContextId: contextId });
+      setState(prev => withContext(prev, contextId));
     },
-    [updatePortalPrefs]
+    [setState]
   );
 
   const toggleBriefTopic = useCallback(

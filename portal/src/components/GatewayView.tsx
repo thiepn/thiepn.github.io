@@ -1,3 +1,5 @@
+import { recentWork } from '../utils/continuity';
+import { getAppById } from '../data/registry';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -106,6 +108,7 @@ export function GatewayView() {
     isOnline,
     portalPrefs,
     navigate,
+    launchApp,
     updatePortalPrefs,
     setCustomizeDrawerOpen,
     openUtilitiesDrawer,
@@ -360,7 +363,7 @@ export function GatewayView() {
       title,
       content: trimmed,
       tags: ['portal-note'],
-      workspaceId: state.activeWorkspaceId ?? undefined,
+      workspaceId: activeContextWorkspaceId ?? undefined,
     });
     setActiveDocumentId(docId);
     showToast(pt.ultimate.scratchpadPromotedToast);
@@ -385,47 +388,24 @@ export function GatewayView() {
     });
   };
 
-  // Hybrid Smart Continue Strip (recent history + Read Later queue, scoped by active workspace)
   const continueItems = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{
-      id: string;
-      title: string;
-      subtitle: string;
-      url?: string;
-      route?: string;
-      isReadLater?: boolean;
-    }> = [];
-    for (const act of state.activityHistory ?? []) {
-      if (activeContextWorkspaceId && act.workspaceId && act.workspaceId !== activeContextWorkspaceId) {
-        continue;
-      }
-      const key = act.targetUrl ?? act.targetRoute ?? act.title;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      list.push({
-        id: act.id,
-        title: act.title,
-        subtitle: act.subtitle ?? '',
-        url: act.targetUrl,
-        route: act.targetRoute,
-      });
-      if (list.length >= 4) break;
-    }
+    const list = recentWork(state).slice(0,4);
+    if (activeContextWorkspaceId) return list;
+    const seen = new Set(list.map(item => item.url));
     for (const saved of (portalPrefs.readLater ?? []).slice(0, 2)) {
       if (seen.has(saved.url)) continue;
       seen.add(saved.url);
       list.push({
         id: `rl-${saved.id}`,
         title: saved.title,
-        subtitle: saved.source,
+        time: 0,
         url: saved.url,
         isReadLater: true,
       });
       if (list.length >= 6) break;
     }
     return list;
-  }, [state.activityHistory, portalPrefs.readLater, activeContextWorkspaceId]);
+  }, [state, portalPrefs.readLater, activeContextWorkspaceId]);
 
   const handleAddTask = () => {
     if (!quickInput.trim()) return;
@@ -433,7 +413,7 @@ export function GatewayView() {
       title: quickInput.trim(),
       priority: 'medium',
       dueDate: todayIso,
-      workspaceId: activeContextWorkspaceId ?? state.activeWorkspaceId ?? undefined,
+      workspaceId: activeContextWorkspaceId ?? undefined,
     });
     setQuickInput('');
   };
@@ -443,7 +423,7 @@ export function GatewayView() {
     captureToInbox({
       kind: 'note',
       title: quickInput.trim(),
-      workspaceId: activeContextWorkspaceId ?? state.activeWorkspaceId ?? undefined,
+      workspaceId: activeContextWorkspaceId ?? undefined,
     });
     setQuickInput('');
   };
@@ -1264,6 +1244,10 @@ export function GatewayView() {
                   <a
                     key={item.id}
                     href={item.url}
+                    onClick={() => {
+                      const app = item.appId && getAppById(item.appId);
+                      if (app) launchApp(app, item.url?.slice(app.url.length));
+                    }}
                     target={openTarget}
                     rel={openTarget === '_blank' ? 'noopener noreferrer' : undefined}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:text-[#2563EB] dark:hover:text-[#60A5FA] whitespace-nowrap shrink-0"
@@ -1278,7 +1262,12 @@ export function GatewayView() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(item.route ?? '/today')}
+                    onClick={() => {
+                      if (item.documentId) {
+                        setActiveDocumentId(item.documentId);
+                        navigate('/documents');
+                      } else if (item.route) navigate(item.route);
+                    }}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:text-[#2563EB] dark:hover:text-[#60A5FA] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span className="max-w-[180px] truncate">{item.title}</span>

@@ -1,3 +1,4 @@
+import { recentWork } from './continuity';
 import { BUILT_IN_FLOWS, getPublicApps } from '../data/registry';
 import { CONVERGENCE_TRANSLATIONS } from '../i18n/convergenceTranslations';
 import { CATEGORY_LABELS, pickText, TRANSLATIONS } from '../i18n/translations';
@@ -567,19 +568,15 @@ export function searchOmnibox(raw: string, state: HubState, locale: Locale): Sea
     return local(term, 'personal').filter(item => item.kind !== 'command');
   }
   if (/^(resume|weiter|이어하기)$/i.test(q)) {
-    const history = state.activityHistory.filter(event =>
-      !state.activeWorkspaceId || !event.workspaceId || event.workspaceId === state.activeWorkspaceId);
-    const recent = new Map<string, number>();
-    for (const event of history) {
-      if (event.appId && !recent.has(event.appId)) recent.set(event.appId, Date.parse(event.timestamp));
-    }
-    const docs = new Map(state.localDocuments.filter(doc =>
-      !state.activeWorkspaceId || !doc.workspaceId || doc.workspaceId === state.activeWorkspaceId
-    ).map(doc => ['doc-' + doc.id, Date.parse(doc.updatedAt)]));
-    return [...local('', 'apps'), ...local('', 'personal')].flatMap(item => {
-      const score = item.kind === 'app' && item.appId ? recent.get(item.appId) : docs.get(item.id);
-      return score && Number.isFinite(score) ? [{ ...item, score }] : [];
-    }).sort((a,b) => b.score - a.score);
+    const matches = new Map([...local('', 'apps'), ...local('', 'personal')].map(item => [item.id,item]));
+    return recentWork(state).flatMap(entry => {
+      const match = matches.get(entry.id);
+      if (!match || (!entry.documentId && !entry.appId)) return [];
+      if (entry.appId && entry.url && entry.url !== match.externalUrl) {
+        return [{...match, action:{type:'open_deeplink' as const, appId:entry.appId, url:entry.url, label:entry.title}}];
+      }
+      return [match];
+    });
   }
   return local(q);
 }

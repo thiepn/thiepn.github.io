@@ -1,3 +1,4 @@
+import { workspaceScope } from './continuity';
 import type {
   ActivityEvent,
   CustomShortcut,
@@ -443,11 +444,12 @@ export function recordActivity(state: HubState, event: Omit<ActivityEvent, 'id' 
   if (!state.preferences.recordHistory) return state;
   const entry: ActivityEvent = {
     ...event,
+    workspaceId: event.workspaceId ?? workspaceScope(state) ?? undefined,
     id: createId('act'),
     timestamp: new Date().toISOString(),
   };
   const deduped = state.activityHistory.filter(
-    (item) => !(item.kind === entry.kind && item.title === entry.title && item.appId === entry.appId)
+    (item) => !(item.workspaceId === entry.workspaceId && item.kind === entry.kind && item.title === entry.title && item.appId === entry.appId)
   );
   return {
     ...state,
@@ -942,5 +944,19 @@ export function createCustomFlowRecord(params: {
     workspaceId: params.workspaceId || undefined,
     builtIn: false,
     steps,
+  };
+}
+
+// A board filters the launcher only. A workspace also owns new captures.
+export function withContext(state: HubState, context: string | null): HubState {
+  const id = context?.startsWith('ws:') ? context.slice(3) : null;
+  const workspace = id && state.workspaces.find(w => w.id === id && !w.archived);
+  const portal = state.preferences.portal ?? createDefaultPortalPreferences();
+  return {
+    ...state,
+    activeWorkspaceId: workspace ? workspace.id : null,
+    preferences: {...state.preferences, portal: {...portal,
+      activeContextId: id && !workspace ? null : context,
+    }},
   };
 }

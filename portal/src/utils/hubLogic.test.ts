@@ -1,3 +1,5 @@
+import { recentWork, suggestedApps, workspaceScope } from "./continuity";
+import { withContext } from "./store";
 import {exportSingleWorkspaceBundle,mergeImportedWorkspaceBundle,parseWorkspaceBundle} from './workspaceBundle';
 import {loadLocale} from '../i18n/load';
 import test from 'node:test';
@@ -1750,4 +1752,47 @@ test('explicit math and named site searches preserve existing shortcuts', () => 
   assert.equal(evaluateOmniboxInlineUtility('= 125 * 1.08')?.primary,'= 135');
   assert.equal(parseSiteBangQuery('@youtube piano',[],'en')?.url,
     parseSiteBangQuery('@yt piano',[],'en')?.url);
+});
+
+test('workspace switches scope launches, documents, and resume without losing other history', () => {
+  let state = createInitialHubState();
+  const a = createWorkspaceRecord('Lab','research','A');
+  const b = createWorkspaceRecord('Study','research','B');
+  state.workspaces = [a,b];
+  state.localDocuments = [a,b].map(w=>createLocalDocumentRecord({title:w.name,workspaceId:w.id,content:'draft'}));
+  for (const ws of [a,b]) {
+    state = withContext(state,'ws:'+ws.id);
+    state = recordActivity(state,{kind:'app_launch',appId:'notes',title:'Notes',targetUrl:'https://invalid.example/'});
+    assert.equal(workspaceScope(state),ws.id);
+    assert.deepEqual(recentWork(state).filter(x=>x.documentId).map(x=>x.title),[ws.name]);
+    assert.equal(recentWork(state).find(x=>x.appId)?.url,getAppById('notes')?.url);
+    assert.equal(searchOmnibox('resume',state,'en').length,2);
+  }
+  assert.equal(state.activityHistory.length,2);
+  state = withContext(state,null);
+  assert.equal(state.activeWorkspaceId,null);
+  assert.equal(recentWork(state).length,3);
+  state.localDocuments[0].ownerScope = 'account-scoped';
+  assert.equal(recentWork(state).length,2);
+  state.workspaces[1].archived = true;
+  assert.equal(workspaceScope(withContext(state,'ws:'+b.id)),null);
+  assert.equal(recentWork(state).length,1);
+  assert.equal(workspaceScope(withContext(state,'ws:missing')),null);
+  state.preferences.recordHistory=false;
+  assert.deepEqual(recentWork(state),[]);
+});
+
+test('launcher suggestions preserve pins, prioritize favorites, and respect opt out', () => {
+  const state = recordActivity(createInitialHubState(),{kind:'app_launch',title:'Notes',appId:'notes'});
+  state.favoriteAppIds=['unknown','gomoku','artikelwerk'];
+  const pins=['artikelwerk'];
+  assert.deepEqual(suggestedApps(state,pins),['gomoku','notes']);
+  assert.deepEqual(pins,['artikelwerk']);
+  state.preferences.recordHistory=false;
+  assert.deepEqual(suggestedApps(state,pins),['gomoku']);
+  state.favoriteAppIds = state.favoriteAppIds.filter(id => id !== "unknown");
+  state.preferences.portal!.suggestApps=false;
+  const parsed=validateHubBackupJson(JSON.stringify(state));
+  assert.ok(parsed.ok);
+  assert.deepEqual(suggestedApps(parsed.state,pins),[]);
 });
