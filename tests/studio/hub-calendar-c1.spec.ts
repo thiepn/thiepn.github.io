@@ -11,6 +11,10 @@ for (const width of [1440, 390]) {
     await expect(page.locator("[data-calendar-ics]")).toHaveCount(1);
     await expect(page.locator("[data-workspace]")).toHaveAttribute("data-view", "calendar");
     await expect(page.locator("[data-hub-calendar-load]")).toHaveCount(0);
+    // Keep monitoring requests until startup finishes. Closing the context during
+    // service worker installation can crash Chromium before the next test starts.
+    await expect(page.locator("[data-workspace-status]")).toHaveText("Workspace saved locally");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     expect(remote).toEqual([]);
   });
 }
