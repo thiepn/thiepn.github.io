@@ -29,7 +29,21 @@ test('a theme chosen in settings carries across both views',async({page})=>{
  await ready(page,'/apps/');await page.goto('/home/settings/');await page.getByLabel('Theme',{exact:true}).selectOption('dark');await page.locator('.ws-nav').getByRole('link',{name:'Apps',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');const apps=await shell(page);await page.locator('.ws-nav').getByRole('link',{name:'Workspace',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');expect(await shell(page)).toEqual(apps);
 });
 test('offline navigation keeps the Apps shell and public category filters available',async({page,context,browserName})=>{
- test.skip(browserName!=='chromium','Offline worker acceptance in Chromium');await ready(page);await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);await page.locator('.ws-nav').getByRole('link',{name:'Apps',exact:true}).click();await expect(page.locator('[data-hub-item]:visible')).toHaveCount(hub.expectedCount);await page.locator('[data-hub-category=games]').click();await page.reload();await expect(page.locator('[data-hub-item]:visible')).toHaveCount(hub.expectedCategoryCounts.games);await context.setOffline(false);
+ test.skip(browserName!=='chromium','Offline worker acceptance in Chromium');
+ await ready(page);
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await page.reload();
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ // Worker control precedes the asynchronous mount of the Desk navigation.
+ await expect(page).toHaveURL('http://127.0.0.1:4321/?desk');
+ await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await context.setOffline(true);
+ await page.locator('.ws-nav').getByRole('link',{name:'Apps',exact:true}).click();
+ await expect(page.locator('[data-hub-item]:visible')).toHaveCount(hub.expectedCount);
+ await page.locator('[data-hub-category=games]').click();
+ await page.reload();
+ await expect(page.locator('[data-hub-item]:visible')).toHaveCount(hub.expectedCategoryCounts.games);
+ await context.setOffline(false);
 });
 
 test('layout recovery from Apps returns to the Home editor without losing the draft',async({page})=>{
