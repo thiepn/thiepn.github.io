@@ -1,3 +1,5 @@
+import { manualChange } from '../../studio/model';
+import { workspaceScope } from '../../utils/continuity';
 import { withContext } from '../../utils/store';
 import { browserStorage } from '../../utils/browserStorage';
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
@@ -610,7 +612,9 @@ export function useWorkspaceDomain({
     (patch: Partial<HubPreferences>) => {
       setState((prev) => ({
         ...prev,
-        preferences: { ...prev.preferences, ...patch },
+        preferences: { ...prev.preferences,
+          studio:manualChange(prev.preferences.studio,workspaceScope(prev),{mode:patch.theme,start:patch.defaultStartSurface ? 'inherit':undefined}),
+          ...patch },
       }));
     },
     [setState]

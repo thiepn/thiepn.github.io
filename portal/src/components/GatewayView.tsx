@@ -103,7 +103,7 @@ function formatTimer(seconds: number): string {
 
 export function GatewayView() {
   const {
-    state,
+    state, profile, layout,
     locale,
     dict,
     isOnline,
@@ -144,16 +144,17 @@ export function GatewayView() {
     return () => window.clearInterval(id);
   }, []);
 
+  const identity = profile.avatar ? <img className="studio-avatar" alt="" src={profile.avatar} /> : profile.initials ? <span className="studio-avatar">{profile.initials}</span> : null;
   const hour = now.getHours();
-  const greeting =
+  const greeting = profile.greeting || (
     hour < 12
       ? pt.daily.greetingMorning
       : hour < 18
       ? pt.daily.greetingAfternoon
-      : pt.daily.greetingEvening;
+      : pt.daily.greetingEvening);
 
   const localeTag = locale === 'de' ? 'de-DE' : locale === 'ko' ? 'ko-KR' : 'en-US';
-  const editorialDateLabel = new Intl.DateTimeFormat(localeTag, {
+  const editorialDateLabel = profile.date==='iso'?getTodayIsoDate():profile.date==='long'?now.toLocaleDateString(localeTag,{dateStyle:'full'}):new Intl.DateTimeFormat(localeTag, {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -166,7 +167,7 @@ export function GatewayView() {
   const timeLabel = new Intl.DateTimeFormat(localeTag, {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hour12: profile.clock === '12',
   }).format(now);
 
   // Weather state — keyed cleanly by primitive coordinates & unit (no stale previous-city leak)
@@ -847,7 +848,7 @@ export function GatewayView() {
                 </div>
                 {activePhase === 'focus' && (
                   <div className="flex items-center gap-1.5">
-                    {[15, 25, 45].map((mins) => {
+                    {[...new Set([profile.focus || 25,15,25,45])].sort((a,b)=>a-b).map((mins) => {
                       const selected = focus.durationMinutes === mins;
                       return (
                         <button
@@ -1132,7 +1133,7 @@ export function GatewayView() {
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-3 md:pt-5 pb-10 space-y-4 md:space-y-6">
+    <div style={{maxWidth:layout?.width}} data-position={layout?.position} className="studio-home w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-3 md:pt-5 pb-10 space-y-4 md:space-y-6">
       {/* 1a. Mobile Compact Masthead Row (recovers ~65px above the fold below sticky mobile Omnibox) */}
       <div className="md:hidden flex items-center justify-between gap-3 pt-0.5">
         <div className="min-w-0">
@@ -1140,7 +1141,7 @@ export function GatewayView() {
             {editorialDateLabel}
           </div>
           <h1 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">
-            {greeting}
+            {identity}{profile.title || greeting}
           </h1>
         </div>
         <button
@@ -1200,7 +1201,7 @@ export function GatewayView() {
                     : 'text-[#0F172A] dark:text-[#F1F5F9]'
                 }`}
               >
-                {greeting}
+                {identity}{profile.title || greeting}
               </h1>
             </div>
 
@@ -1226,6 +1227,11 @@ export function GatewayView() {
         </div>
       </section>
 
+      {(profile.goal || profile.message || profile.title) && <div className="studio-note">
+        {profile.title && <strong>{greeting}</strong>}
+        {profile.message && <span>{profile.message}</span>}
+        {profile.goal && <span><Cue name="tasks" />{profile.goal}</span>}
+      </div>}
       {/* 2. Uncapped Unified Launchpad (Favorites | Mixed Collections | All 14 THIEPN Apps) */}
       {launchpadEnabled && <UnifiedLaunchpad />}
 
@@ -1295,7 +1301,16 @@ export function GatewayView() {
       )}
 
       {/* 4. Customizable Below-the-Fold Workspace (Mobile Launch-First: Today before News; Desktop adapts cleanly) */}
-      {feedsEnabled && orderedCompanionIds.length > 0 ? (
+      {layout?.order ? (
+        <div className="studio-widgets" style={{'--cols':layout.cols||2} as React.CSSProperties}>
+          {layout.order.map(id => enabledModules[id]!==false && !layout.hidden?.includes(id) && (
+            <details key={id} open={!layout.closed?.includes(id)} data-wide={layout.wide?.includes(id)}>
+              <summary><Cue name={id} />{ct.customize.moduleLabels[id] ?? pt.modules[id]}</summary>
+              {id==='feeds'?<PortalFeedsModule />:renderCompanionModule(id)}
+            </details>
+          ))}
+        </div>
+      ) : feedsEnabled && orderedCompanionIds.length > 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Today Companion Rail: ALWAYS order-1 on Mobile (Launch-First), respects moduleOrder on Desktop */}
           <aside

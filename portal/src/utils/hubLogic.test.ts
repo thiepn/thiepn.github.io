@@ -1796,3 +1796,62 @@ test('launcher suggestions preserve pins, prioritize favorites, and respect opt 
   assert.ok(parsed.ok);
   assert.deepEqual(suggestedApps(parsed.state,pins),[]);
 });
+
+import { blank, profileFor, validStudio, validProfile, manualChange, ink, luminance, nightTime, layouts, widgets } from '../studio/model';
+import { preset, readProfile } from '../studio/profiles';
+
+test('Studio separates workspace and global choices and round trips backups', () => {
+  const state=createInitialHubState();
+  const book=blank();
+  book.base={theme:'forest',desktop:preset('productivity'),mobile:preset('minimal',true)};
+  book.spaces.push(['a',{accent:'#fea923',launcher:'list'}]);
+  book.saved.push(['Work',book.base]);
+  state.preferences.studio=book;
+  const result=validateHubBackupJson(JSON.stringify(state));
+  assert.ok(result.ok);
+  assert.deepEqual(result.state.preferences.studio,book);
+  const updated=manualChange(book,'a',{launcher:'tiles'});
+  assert.equal(profileFor(updated,'a').launcher,'tiles');
+  assert.equal(profileFor(updated,'b').launcher,undefined);
+  assert.equal(profileFor(book,'a').launcher,'list');
+  assert.equal(profileFor(updated).theme,'forest');
+});
+
+test('Studio rejects unsafe CSS, active content, unsupported settings and malformed layouts', () => {
+  for(const entry of [{accent:'red;position:absolute'},{image:'url(https://example.org)'},{avatar:'data:image/svg+xml;base64,QQ=='},
+    {desktop:{order:['weather','weather']}},{columns:4},{night:'33:99'},{start:'https://example.org'},{blur:-1},{goal:'x'.repeat(141)}]){
+    assert.equal(validProfile(entry),false);
+    assert.throws(()=>readProfile(JSON.stringify({format:'thiepn-appearance-v1',profile:entry})));
+  }
+  assert.equal(validStudio({...blank(),spaces:[['a',{}],['a',{}]]}),false);
+  assert.throws(()=>readProfile(JSON.stringify(createInitialHubState())));
+  assert.deepEqual(readProfile('{"format":"thiepn-appearance-v1","profile":{"accent":"#123456"}}'),{accent:'#123456'});
+});
+
+test('Studio presets retain all widgets and schedule boundaries handle midnight',()=>{
+  for(const name of layouts){
+    const l=preset(name);
+    assert.ok(validProfile({desktop:l}));
+    if(name!=='classic') assert.deepEqual(new Set(l.order),new Set(widgets));
+  }
+  for(const [now,expected] of [['19:00',true],['23:59',true],['00:00',true],['07:00',false]] as const)
+    assert.equal(nightTime(now,'07:00','19:00'),expected);
+  assert.equal(nightTime('12:00','17:00','10:00'),true);
+});
+
+test('Custom accents remain legible on light and dark Hub surfaces',()=>{
+  for(const color of ['#ffff00','#111111','#ff6600','#0000ff','#ffffff','#008877']){
+    assert.ok(1.05/(luminance(ink(color,false))+.05)>=4.5);
+    assert.ok((luminance(ink(color,true))+.05)/.1>=4.5);
+  }
+});
+
+test('Launch frequency survives history deduplication and respects history opt out',()=>{
+  let state=createInitialHubState();
+  for(const appId of ['notes','notes','gomoku'])state=recordActivity(state,{kind:'app_launch',appId,title:appId});
+  assert.equal(state.activityHistory.length,2);
+  assert.equal(suggestedApps(state,[],'frequent')[0],'notes');
+  assert.equal(suggestedApps(state,[],'recent')[0],'gomoku');
+  state.preferences.recordHistory=false;
+  assert.deepEqual(suggestedApps(state,[],'frequent'),[]);
+});

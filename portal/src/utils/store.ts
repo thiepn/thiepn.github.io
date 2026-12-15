@@ -448,6 +448,10 @@ export function recordActivity(state: HubState, event: Omit<ActivityEvent, 'id' 
     id: createId('act'),
     timestamp: new Date().toISOString(),
   };
+  if (entry.kind==='app_launch') {
+    const last=state.activityHistory.find(item=>item.workspaceId===entry.workspaceId && item.kind===entry.kind && item.title===entry.title && item.appId===entry.appId);
+    entry.visits=Math.min(999999,(last?.visits??(last?1:0))+1);
+  }
   const deduped = state.activityHistory.filter(
     (item) => !(item.workspaceId === entry.workspaceId && item.kind === entry.kind && item.title === entry.title && item.appId === entry.appId)
   );

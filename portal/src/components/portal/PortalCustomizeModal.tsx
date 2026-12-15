@@ -1,7 +1,8 @@
+import { Studio } from '../../studio/Studio';
 import { Cue } from '../Cue';
 import { suggestionLabel } from '../../utils/continuity';
 import { ArrowDown, ArrowUp, Grid2x2, LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useHub } from '../../context/HubContext';
 import { CONVERGENCE_TRANSLATIONS } from '../../i18n/convergenceTranslations';
 import { PORTAL_TRANSLATIONS } from '../../i18n/portalTranslations';
@@ -31,12 +32,19 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
     resetPortalPrefs,
   } = useHub();
 
+  const [studio,setStudio] = useState(false);
   const pdict = PORTAL_TRANSLATIONS[locale];
   const ct = CONVERGENCE_TRANSLATIONS[locale];
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useModalFocus(open, onClose, closeBtnRef);
 
   if (!open) return null;
+
+  if(studio)return <div role="dialog" aria-modal="true" aria-labelledby="portal-customize-title" className="studio-mask" onClick={onClose}>
+    <div ref={dialogRef} tabIndex={-1} onClick={e=>e.stopPropagation()}>
+      <Studio close={onClose} back={()=>setStudio(false)} />
+    </div>
+  </div>;
 
   const activePreset: PortalDensityPreset = portalPrefs.densityPreset ?? 'balanced';
   const activeLauncherView: PortalLauncherView = portalPrefs.launcherView ?? 'grid';
@@ -108,6 +116,11 @@ export function PortalCustomizeModal({ open, onClose }: PortalCustomizeModalProp
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <button className="studio-open" onClick={()=>setStudio(true)}>
+            <SlidersHorizontal size={19} aria-hidden="true" />
+            <span>THIEPN Studio<small>{{en:'Themes, layouts, wallpapers and profiles',de:'Designs, Layouts, Hintergründe und Profile',ko:'테마, 레이아웃, 배경 및 프로필'}[locale]}</small></span>
+            <span aria-hidden="true">→</span>
+          </button>
           {/* Density Presets (Focus | Balanced | Command) */}
           <div className="space-y-2">
             <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">

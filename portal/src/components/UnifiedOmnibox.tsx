@@ -31,11 +31,6 @@ import {
   type ExchangeRatesData,
 } from '../utils/liveFeeds';
 import {
-  collectSiteBangs,
-  evaluateOmniboxInlineUtility,
-  parseSiteBangQuery,
-} from '../utils/omnibox';
-import {
   buildExternalSearchUrl,
   detectDirectUrl,
   SEARCH_PROVIDERS,
@@ -43,7 +38,6 @@ import {
 import { getStarterSitesForPreset } from '../utils/presets';
 import {
   formatMinutesToHHMM,
-  parseSmartCaptureQuery,
   type SmartCaptureIntent,
 } from '../utils/productivity';
 import type { SearchResultItem } from '../utils/search';
@@ -68,7 +62,7 @@ function triggerAnchorNavigation(url: string, openInNewTab: boolean) {
 
 export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
   const {
-    state,
+    state, profile,
     locale,
     dict,
     isOnline,
@@ -215,20 +209,20 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
     return getStarterSitesForPreset(portalPrefs.starterPreset ?? 'general', locale);
   }, [state.externalSites, portalPrefs.starterPreset, locale]);
 
+  const [engine, setEngine] = useState<typeof import('../utils/search')>();
   const allBangs = useMemo(
-    () => collectSiteBangs(effectiveSites, locale),
-    [effectiveSites, locale]
+    () => engine?.collectSiteBangs(effectiveSites, locale) ?? [],
+    [engine, effectiveSites, locale]
   );
 
   const bangMatch = useMemo(
-    () => parseSiteBangQuery(query, effectiveSites, locale),
-    [query, effectiveSites, locale]
+    () => engine?.parseSiteBangQuery(query, effectiveSites, locale),
+    [engine, query, effectiveSites, locale]
   );
 
   const text = query.trim();
   const scoped = (/^[>!#:]/.test(text) && !bangMatch) || /^(resume|weiter|이어하기)$/i.test(text);
   const localOnly = scoped || /^[@=+]/.test(text);
-  const [engine, setEngine] = useState<typeof import('../utils/search')>();
   const [failed, setFailed] = useState(false);
   const pending = useRef<{query: string; alternate: boolean} | null>(null);
   const active = isModal ? commandOpen : focused;
@@ -246,11 +240,11 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
 
   const inlineAnswer = useMemo(
     () =>
-      evaluateOmniboxInlineUtility(query, {
+      engine?.evaluateOmniboxInlineUtility(query, {
         locale,
         eurRates: fxData,
       }),
-    [query, locale, fxData]
+    [engine, query, locale, fxData]
   );
 
   const directUrl = useMemo(
@@ -259,8 +253,8 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
   );
 
   const smartIntent = useMemo(
-    () => (scoped || bangMatch || directUrl || inlineAnswer ? null : parseSmartCaptureQuery(query)),
-    [query, bangMatch, directUrl, inlineAnswer, scoped]
+    () => (scoped || bangMatch || directUrl || inlineAnswer ? null : engine?.parseSmartCaptureQuery(query)),
+    [engine, query, bangMatch, directUrl, inlineAnswer, scoped]
   );
 
   const localResults = useMemo(() => {
@@ -462,7 +456,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
 
   const executePrimarySubmit = (useAlternateAction = false) => {
     const trimmed = query.trim();
-    if (!engine && !hasPrimaryDirectAction && active) {
+    if (!engine && active) {
       pending.current = {query, alternate: useAlternateAction};
       return;
     }
@@ -1224,7 +1218,7 @@ export function UnifiedOmnibox({ variant }: UnifiedOmniboxProps) {
       </div>
 
       {/* Collapsible capability hints — auto-collapses after first search/capture for a calmer start page */}
-      {(!portalPrefs.omniboxHintsDismissed || manualHintsOpen) && (
+      {((!portalPrefs.omniboxHintsDismissed && profile.hints!=='hide' && profile.simple!=='yes') || manualHintsOpen) && (
         <div
           className={`mt-2 px-1 flex flex-wrap items-center justify-between gap-2 text-xs ${
             portalPrefs.atmosphere === 'dusk'

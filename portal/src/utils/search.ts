@@ -1,3 +1,5 @@
+export {collectSiteBangs, parseSiteBangQuery, evaluateOmniboxInlineUtility} from './omnibox';
+export {parseSmartCaptureQuery} from './productivity';
 import { recentWork } from './continuity';
 import { BUILT_IN_FLOWS, getPublicApps } from '../data/registry';
 import { CONVERGENCE_TRANSLATIONS } from '../i18n/convergenceTranslations';

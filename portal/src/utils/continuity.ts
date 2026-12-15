@@ -55,12 +55,14 @@ export function recentWork(state: HubState): ResumeItem[] {
 }
 
 // Keep manual order stable. Suggestions never write to the pin list.
-export function suggestedApps(state: HubState, pinned: string[]) {
-  if (state.preferences.portal?.suggestApps === false) return [];
-  const candidates = [...state.favoriteAppIds];
-  if (state.preferences.recordHistory) {
-    for (const event of state.activityHistory) {
-      if (event.kind === 'app_launch' && event.appId && !event.workspaceId) candidates.push(event.appId);
+export function suggestedApps(state: HubState, pinned: string[], mode?:string) {
+  if (mode==='off'||state.preferences.portal?.suggestApps === false) return [];
+  const candidates = mode==='recent'||mode==='frequent'?[]:[...state.favoriteAppIds];
+  if (state.preferences.recordHistory && mode!=='favorites') {
+    const launches=state.activityHistory.filter(event=>event.kind==='app_launch' && event.appId && !event.workspaceId);
+    if(mode==='frequent') launches.sort((a,b)=>(b.visits??1)-(a.visits??1));
+    for (const event of launches) {
+      candidates.push(event.appId!);
     }
   }
   return [...new Set(candidates)].filter(id => !pinned.includes(id) && getAppById(id)).slice(0,3);

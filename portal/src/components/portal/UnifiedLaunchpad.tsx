@@ -64,7 +64,7 @@ type LaunchableEntry =
 
 export function UnifiedLaunchpad() {
   const {
-    state,
+    state, profile,
     dict,
     locale,
     portalPrefs,
@@ -217,7 +217,7 @@ export function UnifiedLaunchpad() {
       .filter((a): a is AppDefinition => Boolean(a));
   }, [appsEnabled, activeContext, state.pinnedAppIds, activePreset]);
 
-  const suggestions = suggestedApps(state, pinnedApps.map(app => app.id));
+  const suggestions = suggestedApps(state, pinnedApps.map(app => app.id),profile.recommendations);
   const queryLower = filterQuery.trim().toLowerCase();
 
   const filteredFavoriteSites = useMemo(() => {
@@ -405,12 +405,12 @@ export function UnifiedLaunchpad() {
   if (!websitesEnabled && !appsEnabled) return null;
 
   // Adaptive 4-column mobile icon grid for both 'grid' and 'tiles' so 8-12 items fit cleanly above the fold
-  const gridClass =
+  const gridClass = 'studio-grid ' + (
     viewMode === 'grid'
       ? 'grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-2'
       : viewMode === 'tiles'
       ? 'grid grid-cols-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-2.5'
-      : 'grid grid-cols-1 md:grid-cols-2 gap-1.5';
+      : 'grid grid-cols-1 md:grid-cols-2 gap-1.5');
 
   const handleCreateBoard = (e: React.FormEvent) => {
     e.preventDefault();
@@ -424,6 +424,11 @@ export function UnifiedLaunchpad() {
 
   const renderAltBadge = (key: string) => {
     const num = badgeIndexByKey.get(key);
+    if(!shiftHeld && profile.badges==='yes' && state.preferences.recordHistory){
+      const event=state.activityHistory.find(e=>e.appId && key==='app:'+e.appId && (e.workspaceId??null)===(activeContext?.kind==='ws'?activeContext.id:null));
+      const count=event?.visits??state.externalSites.find(s=>key==='site:'+s.id)?.visitCount;
+      if(count)return <span className="studio-badge">{count}</span>;
+    }
     if (!shiftHeld || !num) return null;
     return (
       <span
@@ -444,7 +449,7 @@ export function UnifiedLaunchpad() {
     const isPersistedSite = hasSavedSites && !site.id.startsWith('wslink_');
 
     const dragProps =
-      draggableEnabled && isPersistedSite
+      profile.lock!=='yes' && draggableEnabled && isPersistedSite
         ? {
             draggable: true,
             onDragStart: (e: React.DragEvent) => {
@@ -565,13 +570,13 @@ export function UnifiedLaunchpad() {
         >
           {renderAltBadge(tileKey)}
           <a
-            href={site.url}
+            title={site.name} aria-label={site.name} href={site.url}
             target={site.openInNewTab === false ? '_self' : openTarget}
             rel={site.openInNewTab === false || openTarget === '_self' ? undefined : 'noopener noreferrer'}
             onClick={handleClick}
             className="flex items-center gap-2.5 min-w-0 flex-1 py-2"
           >
-            <SiteFavicon url={site.url} name={site.name} badge={site.icon} size="sm" />
+            <SiteFavicon url={site.url} name={site.name} color={site.iconColor} badge={site.icon} size="sm" />
             <span className="text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate">
               {site.name}
             </span>
@@ -605,13 +610,13 @@ export function UnifiedLaunchpad() {
         <div key={site.id} {...dragProps} className={frameClasses}>
           {renderAltBadge(tileKey)}
           <a
-            href={site.url}
+            title={site.name} aria-label={site.name} href={site.url}
             target={site.openInNewTab === false ? '_self' : openTarget}
             rel={site.openInNewTab === false || openTarget === '_self' ? undefined : 'noopener noreferrer'}
             onClick={handleClick}
             className="flex flex-col sm:flex-row items-center sm:items-center justify-center sm:justify-start gap-1.5 sm:gap-3 px-1 sm:px-3 py-2.5 sm:py-3 min-h-[76px] sm:min-h-[60px] text-center sm:text-left"
           >
-            <SiteFavicon url={site.url} name={site.name} badge={site.icon} size="md" />
+            <SiteFavicon url={site.url} name={site.name} color={site.iconColor} badge={site.icon} size="md" />
             <div className="min-w-0 w-full sm:flex-1">
               <div className="text-[10.5px] leading-tight sm:text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate">
                 {site.name}
@@ -633,13 +638,13 @@ export function UnifiedLaunchpad() {
       <div key={site.id} {...dragProps} className={frameClasses}>
         {renderAltBadge(tileKey)}
         <a
-          href={site.url}
+          title={site.name} aria-label={site.name} href={site.url}
           target={site.openInNewTab === false ? '_self' : openTarget}
           rel={site.openInNewTab === false || openTarget === '_self' ? undefined : 'noopener noreferrer'}
           onClick={handleClick}
           className="flex flex-col items-center justify-center gap-1.5 px-1 sm:px-2 py-2.5 sm:py-3 min-h-[76px] text-center"
         >
-          <SiteFavicon url={site.url} name={site.name} badge={site.icon} size="md" />
+          <SiteFavicon url={site.url} name={site.name} color={site.iconColor} badge={site.icon} size="md" />
           <span className="text-[10.5px] leading-tight sm:text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate w-full">
             {site.name}
           </span>
@@ -663,7 +668,7 @@ export function UnifiedLaunchpad() {
     const isPinned = state.pinnedAppIds.includes(app.id);
     const shortDesc = pickText(app.shortDescription, locale);
 
-    const dragProps = options?.draggable
+    const dragProps = profile.lock!=='yes' && options?.draggable
       ? {
           draggable: true,
           onDragStart: (e: React.DragEvent) => {
@@ -746,7 +751,7 @@ export function UnifiedLaunchpad() {
         <div key={app.id} {...dragProps} className={`${frameClasses} flex items-center justify-between gap-2 px-3 min-h-[44px]`}>
           {renderAltBadge(tileKey)}
           <a
-            href={app.url}
+            title={app.name} aria-label={app.name} href={app.url}
             target={openTarget}
             rel={openTarget === '_blank' ? 'noopener noreferrer' : undefined}
             onClick={() => launchApp(app)}
@@ -772,7 +777,7 @@ export function UnifiedLaunchpad() {
         <div key={app.id} {...dragProps} className={frameClasses}>
           {renderAltBadge(tileKey)}
           <a
-            href={app.url}
+            title={app.name} aria-label={app.name} href={app.url}
             target={openTarget}
             rel={openTarget === '_blank' ? 'noopener noreferrer' : undefined}
             onClick={() => launchApp(app)}
@@ -799,7 +804,7 @@ export function UnifiedLaunchpad() {
       <div key={app.id} {...dragProps} className={frameClasses}>
         {renderAltBadge(tileKey)}
         <a
-          href={app.url}
+          title={app.name} aria-label={app.name} href={app.url}
           target={openTarget}
           rel={openTarget === '_blank' ? 'noopener noreferrer' : undefined}
           onClick={() => launchApp(app)}
@@ -1137,11 +1142,11 @@ export function UnifiedLaunchpad() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]">
             <div className="flex items-center gap-3">
               <span>
-                {hasSavedSites && filteredFavoriteSites.length >= 2 && !activeContext
+                {hasSavedSites && filteredFavoriteSites.length >= 2 && !activeContext && profile.lock!=='yes'
                   ? pt.ultimate.dockDragHint
                   : `${filteredFavoriteSites.length} ${ct.launchpad.sitesCountSuffix} · ${filteredPinnedApps.length} ${ct.launchpad.appsCountSuffix}`}
               </span>
-              <span className="hidden lg:inline font-mono text-[11px] opacity-75">
+              <span className="shortcut-hint hidden lg:inline font-mono text-[11px] opacity-75">
                 · {ct.launchpad.altLaunchHint}
               </span>
             </div>

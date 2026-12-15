@@ -65,6 +65,7 @@ export function createExternalSiteRecord(params: {
   pinned?: boolean;
   favorite?: boolean;
   icon?: string;
+  iconColor?: string;
   searchBang?: string;
   searchTemplateUrl?: string;
   openInNewTab?: boolean;
@@ -94,6 +95,7 @@ export function createExternalSiteRecord(params: {
     tags: params.tags ?? [],
     pinned: Boolean(params.pinned),
     favorite: Boolean(params.favorite),
+    iconColor: params.iconColor,
     icon: params.icon?.trim().slice(0, 3) || undefined,
     searchBang: validBang,
     searchTemplateUrl: validBang ? normalizedTemplate : undefined,

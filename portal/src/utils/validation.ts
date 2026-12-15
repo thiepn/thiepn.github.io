@@ -1,3 +1,4 @@
+import { validStudio } from '../studio/model';
 import { BUILT_IN_FLOWS, getAppById } from '../data/registry';
 import type {
   ActivityEvent,
@@ -621,6 +622,7 @@ function validateExternalSite(
       tags: tagsRes.value,
       pinned: raw.pinned,
       favorite: raw.favorite,
+      iconColor: typeof raw.iconColor==='string' && /^#[a-f0-9]{6}$/i.test(raw.iconColor) ? raw.iconColor : undefined,
       icon: raw.icon?.trim().slice(0, 4) || undefined,
       searchBang: isNonEmptyString(raw.searchBang) ? raw.searchBang.trim().slice(0, 18) : undefined,
       searchTemplateUrl: isSafeUrl(raw.searchTemplateUrl) ? raw.searchTemplateUrl.trim() : undefined,
@@ -770,6 +772,7 @@ function validateActivityEvent(
       targetRoute: isNonEmptyString(raw.targetRoute) ? raw.targetRoute.trim() : undefined,
       appId: raw.appId,
       workspaceId: wsId,
+      visits: typeof raw.visits==='number' && Number.isSafeInteger(raw.visits) && raw.visits>0 ? Math.min(raw.visits,999999) : undefined,
       timestamp: isNonEmptyString(raw.timestamp) ? raw.timestamp : new Date().toISOString(),
     },
   };
@@ -856,6 +859,7 @@ function validatePreferences(raw: unknown): ValidationResult<HubPreferences> {
     }
   }
 
+  if (raw.studio !== undefined && !validStudio(raw.studio)) return {ok:false,error:'Invalid Hub Studio profile'};
   const portalDefaults = createDefaultPortalPreferences();
   let portal: PortalPreferences = portalDefaults;
   if (raw.portal !== undefined) {
@@ -1156,6 +1160,7 @@ function validatePreferences(raw: unknown): ValidationResult<HubPreferences> {
   return {
     ok: true,
     value: {
+      ...(raw.studio ? {studio:raw.studio as import('../studio/model').Studio} : {}),
       locale: (raw.locale as Locale | undefined) ?? defaults.locale,
       theme: (raw.theme as ThemeMode | undefined) ?? defaults.theme,
       defaultStartSurface: (raw.defaultStartSurface as StartSurface | undefined) ?? defaults.defaultStartSurface,

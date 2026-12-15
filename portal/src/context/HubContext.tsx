@@ -1,3 +1,6 @@
+import { profileFor, provider, validStudio, type Profile, type Layout } from '../studio/model';
+import { useStudio } from '../studio/runtime';
+import { workspaceScope } from '../utils/continuity';
 import { withContext } from '../utils/store';
 import {loadLocale} from '../i18n/load';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -66,6 +69,9 @@ export interface HubContextValue
     ProductivityDomainReturn,
     FocusTimerDomainReturn,
     WorkspaceDomainReturn {
+  profile: Profile;
+  layout?: Layout;
+  previewProfile: (value:Profile|null)=>void;
   state: HubState;
   route: ParsedRoute;
   locale: Locale;
@@ -125,19 +131,45 @@ export function HubProvider({ children, snapshot, query }: {
   const lastKnownSerializedRef = useRef(snapshot.raw);
   const pendingExternalSyncRef = useRef<{ state: HubState; serialized: string } | null>(null);
   const [state, setState] = useState<HubState>(() => {
+    const prepare = (hub: HubState) => {
+      const studio = hub.preferences.studio;
+      if(!studio) return hub;
+      if(!validStudio(studio)) {
+        delete hub.preferences.studio;
+        return hub;
+      }
+      return location.pathname==='/' && !location.search && studio.home && hub.workspaces.some(w=>w.id===studio.home&&!w.archived)
+        ? withContext(hub,'ws:'+studio.home) : hub;
+    };
     if (snapshot.saved) {
       const strict = validateHubBackupPayload(snapshot.saved, { preserveRunningFocus: true });
-      if (strict.ok) return unifyLegacyShortcutsIntoSites(strict.state);
+      if (strict.ok) return prepare(unifyLegacyShortcutsIntoSites(strict.state));
     }
     const base = loadHubStateFromStorage();
-    return snapshot.saved ? unifyLegacyShortcutsIntoSites(mergeImportedState(base, snapshot.saved)) : base;
+    return prepare(snapshot.saved ? unifyLegacyShortcutsIntoSites(mergeImportedState(base, snapshot.saved)) : base);
   });
+  const [preview,previewProfile] = useState<Profile|null>(null);
+  const scope=workspaceScope(state);
+  const savedProfile=useMemo(()=>profileFor(state.preferences.studio,scope),[state.preferences.studio,scope]);
+  const profile=preview??savedProfile;
+  const layout=useStudio(profile,state.preferences.theme);
+  // Presets only set an idle timer. Switching workspaces must not interrupt a session.
+  useEffect(()=>{
+    const minutes=savedProfile.focus;
+    if(!minutes)return;
+    setState(prev=>{
+      const f=prev.focusSession;
+      if(f.isRunning || f.phase!=='focus'||f.remainingSeconds!==f.durationMinutes*60||f.durationMinutes===minutes)return prev;
+      return {...prev,focusSession:{...f,durationMinutes:minutes,remainingSeconds:minutes*60}};
+    });
+  },[savedProfile.focus,scope]);
   const persistedState = useRef(snapshot.saved ? state : null);
   const unsaved = useRef(false);
 
   const [route, setRoute] = useState<ParsedRoute>(() => {
     if (typeof window === 'undefined') return parseHubRoute('/');
     const path = window.location.pathname;
+    if(path==='/' && !location.search && profile.start && profile.start!=='inherit') return parseHubRoute(profile.start);
     if (path === '/' && state.preferences.defaultStartSurface === 'today') {
       return parseHubRoute('/today');
     }
@@ -398,24 +430,9 @@ export function HubProvider({ children, snapshot, query }: {
     const root = document.documentElement;
     root.lang = locale;
 
-    const applyTheme = (mode: ThemeMode) => {
-      const prefersDark =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const shouldDark = mode === 'dark' || (mode === 'system' && prefersDark);
-      root.classList.toggle('dark', shouldDark);
-    };
-
-    applyTheme(state.preferences.theme);
     root.classList.toggle('reduce-motion', state.preferences.reducedMotion);
     root.dataset.atmosphere = portalDomain.portalPrefs.atmosphere ?? 'nordic';
 
-    if (state.preferences.theme === 'system' && typeof window !== 'undefined') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const listener = () => applyTheme('system');
-      mq.addEventListener('change', listener);
-      return () => mq.removeEventListener('change', listener);
-    }
   }, [
     state.preferences.theme,
     state.preferences.reducedMotion,
@@ -548,6 +565,13 @@ export function HubProvider({ children, snapshot, query }: {
     launchApp,
     launchExternalUrl,
     ...portalDomain,
+    profile, layout, previewProfile,
+    portalPrefs: {
+      ...portalDomain.portalPrefs,
+      atmosphere:profile.theme || profile.backdrop ? 'nordic':portalDomain.portalPrefs.atmosphere,
+      searchProvider: provider(profile) ?? portalDomain.portalPrefs.searchProvider,
+      launcherView: profile.launcher === 'icons' ? 'grid' : profile.launcher && profile.launcher!=='inherit' ? profile.launcher as 'grid'|'tiles'|'list' : portalDomain.portalPrefs.launcherView,
+    },
     ...productivityDomain,
     ...focusTimerDomain,
     ...workspaceDomain,

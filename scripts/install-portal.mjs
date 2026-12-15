@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { HUB_VISIBLE_APP_IDS } from '../src/lib/workspace/visible-apps.ts';
 
 // Keep existing Astro routes authoritative. Only add previously unused paths.
+await cp('portal/dist/hub-fonts', 'dist/hub-fonts', {recursive:true});
 await cp('portal/dist/portal-assets', 'dist/portal-assets', {recursive:true});
 await cp('portal/dist/opensearch.xml','dist/opensearch.xml');
 const shell = await readFile('dist/index.html','utf8');

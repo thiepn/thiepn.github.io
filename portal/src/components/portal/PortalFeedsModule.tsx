@@ -514,7 +514,7 @@ export function PortalFeedsModule() {
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex flex-wrap items-center gap-1 max-w-full">
             {activeTab === 'saved' ? (
               readLaterItems.length > 0 && (
                 <button
@@ -668,7 +668,7 @@ export function PortalFeedsModule() {
                   </div>
                 </a>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-1 max-w-full">
                   <a
                     href={item.url}
                     target={openTarget}

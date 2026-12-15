@@ -1,3 +1,4 @@
+import { luminance } from '../studio/model';
 import { useState } from 'react';
 import { getFaviconUrl } from '../utils/presets';
 
@@ -5,12 +6,14 @@ interface SiteFaviconProps {
   url: string;
   name: string;
   badge?: string;
+  color?: string;
   size?: 'sm' | 'md' | 'lg';
 }
 
-export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps) {
+export function SiteFavicon({ url, name, badge, color, size = 'md' }: SiteFaviconProps) {
   const [loaded, setLoaded] = useState('');
-  const faviconUrl = getFaviconUrl(url);
+  if(color && !/^#[a-f0-9]{6}$/i.test(color)) color=undefined;
+  const faviconUrl = color ? null : getFaviconUrl(url);
 
   const initials = (badge?.trim() || name.trim().slice(0, 2)).toUpperCase();
 
@@ -27,6 +30,7 @@ export function SiteFavicon({ url, name, badge, size = 'md' }: SiteFaviconProps)
   return (
     <span
       className={`${sizeClass} relative inline-flex items-center justify-center shrink-0 border border-[#E2E6ED] dark:border-[#262F3D] bg-[#F7F9FC] dark:bg-[#1C2330] text-[#0F172A] dark:text-[#F1F5F9] font-mono font-semibold overflow-hidden select-none`}
+      style={color ? {backgroundColor:color,color:luminance(color)<.179?'white':'#000'}:undefined}
       aria-hidden="true"
     >
       {(!faviconUrl || loaded !== faviconUrl) && <span>{initials}</span>}

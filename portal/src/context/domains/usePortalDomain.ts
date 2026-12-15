@@ -1,3 +1,4 @@
+import { manualChange } from '../../studio/model';
 import { withContext } from '../../utils/store';
 import { workspaceScope } from '../../utils/continuity';
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
@@ -102,14 +103,21 @@ export function usePortalDomain({
       setState((prev) => {
         const defaults = createDefaultPortalPreferences();
         const current = prev.preferences.portal ?? defaults;
+        const scope=workspaceScope(prev);
+        const studio=manualChange(prev.preferences.studio,scope,{launcher:patch.launcherView,search:patch.searchProvider});
+        const effective={...patch};
+        const local=studio?.spaces.find(([id])=>id===scope)?.[1];
+        if(local?.launcher && local.launcher!=='inherit')delete effective.launcherView;
+        if(local?.search && local.search!=='inherit')delete effective.searchProvider;
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
+            studio,
             portal: {
               ...defaults,
               ...current,
-              ...patch,
+              ...effective,
               enabledModules: {
                 ...defaults.enabledModules,
                 ...(current.enabledModules ?? {}),
@@ -572,6 +580,7 @@ export function usePortalDomain({
       pinned?: boolean;
       favorite?: boolean;
       icon?: string;
+      iconColor?: string;
       openInNewTab?: boolean;
     }): string | null => {
       const site = createExternalSiteRecord(params);

@@ -124,6 +124,7 @@ export type ActivityKind =
   | 'flow_run';
 
 export interface ActivityEvent {
+  visits?:number;
   id: string;
   kind: ActivityKind;
   title: string;
@@ -256,6 +257,7 @@ export interface ExternalSite {
   pinned?: boolean;
   favorite?: boolean;
   icon?: string;
+  iconColor?: string;
   searchBang?: string;
   searchTemplateUrl?: string;
   openInNewTab?: boolean;
@@ -477,6 +479,7 @@ export interface HomeVisibilityPrefs {
 }
 
 export interface HubPreferences {
+  studio?: import('../studio/model').Studio;
   locale: Locale;
   theme: ThemeMode;
   defaultStartSurface: StartSurface;

@@ -691,7 +691,7 @@ export function BoardsView() {
                           onClick={() => recordSiteVisit(site)}
                           className="group flex items-center gap-3 min-w-0 flex-1"
                         >
-                          <SiteFavicon url={site.url} name={site.name} badge={site.icon} size="md" />
+                          <SiteFavicon url={site.url} name={site.name} color={site.iconColor} badge={site.icon} size="md" />
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] truncate flex items-center gap-1">
                               <span className="truncate">{site.name}</span>

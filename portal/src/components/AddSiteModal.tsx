@@ -36,6 +36,7 @@ export function AddSiteModal({
   const [boardId, setBoardId] = useState(defaultBoardId ?? '');
   const [searchBang, setSearchBang] = useState('');
   const [searchTemplateUrl, setSearchTemplateUrl] = useState('');
+  const [iconColor,setIconColor] = useState('');
   const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [workspaceId, setWorkspaceId] = useState(defaultWorkspaceId ?? '');
@@ -56,6 +57,7 @@ export function AddSiteModal({
       setBoardId(editingSite.boardId ?? '');
       setSearchBang(editingSite.searchBang ?? '');
       setSearchTemplateUrl(editingSite.searchTemplateUrl ?? '');
+      setIconColor(editingSite.iconColor??'');
       setIcon(editingSite.icon ?? '');
       setDescription(editingSite.description ?? '');
       setWorkspaceId(editingSite.workspaceId ?? '');
@@ -69,6 +71,7 @@ export function AddSiteModal({
       setBoardId(defaultBoardId ?? '');
       setSearchBang('');
       setSearchTemplateUrl('');
+      setIconColor('');
       setIcon('');
       setDescription('');
       setWorkspaceId(defaultWorkspaceId ?? state.activeWorkspaceId ?? '');
@@ -103,7 +106,8 @@ export function AddSiteModal({
         boardId: boardId || undefined,
         searchBang: cleanBang,
         searchTemplateUrl: cleanTemplate,
-        icon: icon.trim().slice(0, 3) || undefined,
+        iconColor:iconColor||undefined,
+        icon: icon.trim().slice(0, 3),
         description: description.trim() || undefined,
         workspaceId: workspaceId || undefined,
         pinned,
@@ -121,6 +125,7 @@ export function AddSiteModal({
       boardId: boardId || undefined,
       searchBang: cleanBang,
       searchTemplateUrl: cleanTemplate,
+      iconColor:iconColor||undefined,
       icon: icon.trim().slice(0, 3) || undefined,
       description: description.trim() || undefined,
       workspaceId: workspaceId || undefined,
@@ -204,6 +209,7 @@ export function AddSiteModal({
               <label htmlFor="hub-site-icon" className="block text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
                 {pt.websites.iconLabel}
               </label>
+              <div className="flex items-center gap-1">
               <input
                 id="hub-site-icon"
                 type="text"
@@ -211,8 +217,11 @@ export function AddSiteModal({
                 value={icon}
                 onChange={(e) => setIcon(e.target.value)}
                 placeholder={pt.websites.iconPlaceholder}
-                className="w-full px-3 py-2 min-h-[40px] rounded-lg border border-[#E2E6ED] dark:border-[#242C3D] bg-[#F5F7FA] dark:bg-[#181E2B] text-sm font-mono text-[#111827] dark:text-[#F1F5F9]"
+                className="w-full px-3 py-2 min-h-[40px] rounded-lg border border-[#E2E6ED] dark:border-[#242C3D] bg-[#F5F7FA] dark:bg-[#181E2B] text-sm font-mono text-[#111827] dark:text-[#F1F5F9] min-w-0"
               />
+              <input type="color" aria-label={pt.websites.iconLabel+' HEX'} value={iconColor||'#2563eb'} onChange={e=>setIconColor(e.target.value)}/>
+              {iconColor&&<button type="button" aria-label={pt.customizeReset} onClick={()=>setIconColor('')}>×</button>}
+              </div>
             </div>
           </div>
 
