@@ -5,7 +5,7 @@ const { hidden = false } = Astro.props;
 <section class="ws-visitor-welcome" data-visitor-welcome hidden={hidden} aria-labelledby="ws-welcome-title">
   <div class="ws-visitor-intro">
     <h2 id="ws-welcome-title">Your apps and everyday workspace</h2>
-    <div class="ws-visitor-actions"><a class="ws-primary" href="/apps/">Explore apps</a><button class="ws-button" type="button" data-action="welcome-start">Use this workspace</button></div>
+    <div class="ws-visitor-actions"><a class="ws-primary" href="/apps/">Explore apps</a><button class="ws-button" type="button" data-action="welcome-start" disabled>Use this workspace</button></div>
   </div>
   <nav class="ws-visitor-features" aria-label="Start using Hub">
     <a href="/home/tasks/"><span class="ws-visitor-number" aria-hidden="true">01</span><span><strong>Tasks</strong></span><span aria-hidden="true">→</span></a>

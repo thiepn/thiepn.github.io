@@ -869,6 +869,8 @@ async function setup(root: HTMLElement) {
         if (!staticView()) $('[data-workspace-date]').textContent = dateLabel(today(), true);
         $('#ws-title').textContent = staticView() ? ({apps:'Apps',connections:'Connections',search:'Search',inbox:'Inbox',flows:'Workflow guides',documents:'Documents'}[view]??'Hub') : (privacyHeld || state.preferences.hidden) ? 'Personal workspace' : view === 'home' ? (editing?.workspace.title ?? current().title) : view[0]!.toUpperCase() + view.slice(1);
         const welcome=$<HTMLElement>('[data-visitor-welcome]');
+        // The static shell is visible before workspace event handlers and guest state are ready.
+        welcome.querySelector<HTMLButtonElement>('[data-action="welcome-start"]')!.disabled = false;
         welcome.hidden=view!=='home'||hubIdentity.status!=='signed-out'||welcomeDismissed||meaningfulState(state)||!!editing||homeMode!=='workspace'||privacyHeld||state.preferences.hidden;
         if(!welcome.hidden) {
             $('#ws-title').textContent='THIEPN Hub';
