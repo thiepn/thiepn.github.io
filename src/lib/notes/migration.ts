@@ -9,7 +9,7 @@ export const MAX_MIGRATION_BYTES=64*1024*1024;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const safe=(n:HubNote)=>{try{return validateNote(n);}catch{return null;}};
 export function quickCandidates(records:readonly Note[]):MigrationCandidate[]{
- return records.map(n=>{const time=Date.parse(n.updatedAt);const note=safe({id:n.id,type:'text',title:n.title,content:n.body,category:'',createdAt:time,updatedAt:time,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1});return {source:'hub-quick',sourceId:n.id,note,...(!note?{reason:'Invalid or unsupported quick-note record'}:{})};});
+ return records.map(n=>{const time=Date.parse(n.updatedAt);const note=safe({id:n.id.toLowerCase(),type:'text',title:n.title,content:n.body,category:'',createdAt:time,updatedAt:time,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1});return {source:'hub-quick',sourceId:n.id.toLowerCase(),note,...(!note?{reason:'Invalid or unsupported quick-note record'}:{})};});
 }
 export function legacyCandidates(raw:unknown):MigrationCandidate[]{
  if(!object(raw)||raw.format!=='thiepn.notes.backup'||!((raw.formatVersion===1&&raw.databaseVersion===1)||(raw.formatVersion===2&&[2,3].includes(Number(raw.databaseVersion))))||!object(raw.data))throw Error('Unsupported Notes backup format.');
@@ -17,16 +17,16 @@ export function legacyCandidates(raw:unknown):MigrationCandidate[]{
  for(const k of ['notes','checklistItems','labels','noteLabels','attachments','revisions','settings',...(raw.formatVersion===2?['reminders']:[])])if(!Array.isArray(data[k]))throw Error('Incomplete Notes backup: '+k);
  const notes=data.notes as unknown[];if(notes.length>10000)throw Error('Backup exceeds the 10,000-note migration limit.');
  const related=new Set<string>(),labels=new Map<string,string>(),assigned=new Map<string,string[]>();
- for(const key of ['checklistItems','attachments','reminders'])for(const row of (data[key]??[]) as unknown[]){if(!object(row)||!uuid(row.noteId))throw Error('Invalid related record in backup.');related.add(row.noteId);}
- for(const row of data.labels as unknown[]){if(!object(row)||!uuid(row.id)||typeof row.name!=='string'||labels.has(row.id))throw Error('Invalid label in backup.');labels.set(row.id,row.name);}
- for(const row of data.noteLabels as unknown[]){if(!object(row)||!uuid(row.noteId)||!uuid(row.labelId)||!labels.has(row.labelId))throw Error('Invalid note label in backup.');const names=assigned.get(row.noteId)??[];names.push(labels.get(row.labelId)!);assigned.set(row.noteId,names);}
+ for(const key of ['checklistItems','attachments','reminders'])for(const row of (data[key]??[]) as unknown[]){if(!object(row)||!uuid(row.noteId))throw Error('Invalid related record in backup.');related.add(row.noteId.toLowerCase());}
+ for(const row of data.labels as unknown[]){if(!object(row)||!uuid(row.id)||typeof row.name!=='string'||labels.has(row.id.toLowerCase()))throw Error('Invalid label in backup.');labels.set(row.id.toLowerCase(),row.name);}
+ for(const row of data.noteLabels as unknown[]){if(!object(row)||!uuid(row.noteId)||!uuid(row.labelId)||!labels.has(row.labelId.toLowerCase()))throw Error('Invalid note label in backup.');const names=assigned.get(row.noteId.toLowerCase())??[];names.push(labels.get(row.labelId.toLowerCase())!);assigned.set(row.noteId.toLowerCase(),names);}
  const seen=new Set<string>();
  return notes.map(row=>{
-  if(!object(row)||!uuid(row.id)||seen.has(row.id))throw Error('Invalid or duplicate source note ID.');seen.add(row.id);
-  const base={source:'standalone' as const,sourceId:row.id};
-  if(row.type!=='text'||related.has(row.id))return {...base,note:null,reason:'Checklist, attachment or reminder requires the original Notes app'};
-  const category=[...new Set(assigned.get(row.id)??[])].join(', ');
-  const note=safe({id:row.id,type:'text',title:row.title,content:row.content,category,createdAt:row.createdAt,updatedAt:row.updatedAt,pinnedAt:row.pinnedAt,archivedAt:row.archivedAt,trashedAt:row.trashedAt,revision:row.revision} as HubNote);
+  if(!object(row)||!uuid(row.id)||seen.has(row.id.toLowerCase()))throw Error('Invalid or duplicate source note ID.');seen.add(row.id.toLowerCase());
+  const base={source:'standalone' as const,sourceId:row.id.toLowerCase()};
+  if(row.type!=='text'||related.has(row.id.toLowerCase()))return {...base,note:null,reason:'Checklist, attachment or reminder requires the original Notes app'};
+  const category=[...new Set(assigned.get(row.id.toLowerCase())??[])].join(', ');
+  const note=safe({id:row.id.toLowerCase(),type:'text',title:row.title,content:row.content,category,createdAt:row.createdAt,updatedAt:row.updatedAt,pinnedAt:row.pinnedAt,archivedAt:row.archivedAt,trashedAt:row.trashedAt,revision:row.revision} as HubNote);
   return {...base,note,...(!note?{reason:'Invalid record or category exceeds native limits'}:{})};
  });
 }

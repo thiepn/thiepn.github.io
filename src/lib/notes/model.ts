@@ -10,13 +10,14 @@ export const MAX_NOTE_BYTES=2*1024*1024;
 export const MAX_TITLE=500;
 const bytes=(s:string)=>new TextEncoder().encode(s).length;
 export const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const time=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+const nonnegativeInteger=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+const time=(v:unknown):v is number=>nonnegativeInteger(v)&&v<=8640000000000000;
 const optionalTime=(v:unknown)=>v===null||time(v);
 export function validateNote(v:unknown):HubNote {
  const n=v as HubNote;
  if(!n||!uuid(n.id)||n.type!=='text'||typeof n.title!=='string'||n.title.length>MAX_TITLE||
  typeof n.content!=='string'||bytes(n.content)>MAX_NOTE_BYTES||typeof n.category!=='string'||n.category.length>100||
- !time(n.createdAt)||!time(n.updatedAt)||n.updatedAt<n.createdAt||!time(n.revision)||n.revision<1||
+ !time(n.createdAt)||!time(n.updatedAt)||n.updatedAt<n.createdAt||!nonnegativeInteger(n.revision)||n.revision<1||
  !optionalTime(n.pinnedAt)||!optionalTime(n.archivedAt)||!optionalTime(n.trashedAt)||
  (n.trashedAt!==null&&(n.pinnedAt!==null||n.archivedAt!==null))||(n.archivedAt!==null&&n.pinnedAt!==null))
  throw new Error('Invalid note record. Existing data was left untouched.');

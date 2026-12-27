@@ -27,3 +27,10 @@ describe('native migration',()=>{
   expect(quickCandidates([{id:a,title:'Quick',body:'Body',updatedAt:'2025-01-01T00:00:00.000Z'}])[0]?.note).toMatchObject({id:a,title:'Quick',content:'Body',createdAt:1735689600000,updatedAt:1735689600000});
  });
 });
+it('normalizes UUID spelling for server keys and preserves attachment exclusion across case',()=>{
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', upper=id.toUpperCase(), n={...note,id:upper};
+ expect(legacyCandidates(backup([n]))[0]?.note?.id).toBe(id);
+ expect(legacyCandidates(backup([n],[{noteId:id}]))[0]?.note).toBeNull();
+ expect(()=>legacyCandidates(backup([n,{...n,id}]))).toThrow(/duplicate/);
+ expect(legacyCandidates(backup([{...n,updatedAt:Number.MAX_SAFE_INTEGER}]))[0]?.note).toBeNull();
+});

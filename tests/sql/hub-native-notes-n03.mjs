@@ -48,7 +48,7 @@ try{
  });
  await check('no direct table access and invalid data rejected',async()=>{
   await assert.rejects(db.query('select * from private.hub_native_notes'));
-  for(const bad of [{...note,extra:true},{...note,id:b},{...note,revision:0},{...note,content:'x'.repeat(2097153)},{...note,title:'😀'.repeat(251)},{...note,archivedAt:2,pinnedAt:1},{...note,content:7}])await assert.rejects(push(2,bad));
+  for(const bad of [{...note,extra:true},{...note,id:b},{...note,revision:0},{...note,content:'x'.repeat(2097153)},{...note,title:'😀'.repeat(251)},{...note,archivedAt:2,pinnedAt:1},{...note,content:7},{...note,updatedAt:Number.MAX_SAFE_INTEGER},{...note,pinnedAt:Number.MAX_SAFE_INTEGER}])await assert.rejects(push(2,bad));
   assert.equal((await read()).version,2);
  });
  await check('trash lifecycle sync and FK cascade only on account deletion',async()=>{

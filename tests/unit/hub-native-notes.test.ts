@@ -9,3 +9,7 @@ describe('native Hub notes record contract',()=>{
  it('searches normalized text and category without mixing archive',()=>{const n=newNote(id,100,{title:'A',content:'한국어 ＦＯＯ',category:'Study'});expect(findNotes([n],'foo 한국어','active','Study')).toEqual([n]);expect(findNotes([patchNote(n,{archivedAt:101},101)],'foo')).toEqual([]);});
  it('rejects invalid data and owner scope',()=>{expect(()=>validateNote({...newNote(id,100),revision:0})).toThrow();expect(()=>new HubNotesRepository('user:bad')).toThrow();expect(noteTitle(newNote(id,100))).toBe('Untitled');expect(markdownFilename(newNote(id,100,{title:'A/B',content:'',category:''}))).toBe('A_B.md');});
 });
+it('rejects timestamps outside the valid Date range before they can break rendering',()=>{
+ expect(()=>validateNote({...newNote(id,100),updatedAt:Number.MAX_SAFE_INTEGER})).toThrow();
+ expect(()=>validateNote({...newNote(id,100),pinnedAt:Number.MAX_SAFE_INTEGER})).toThrow();
+});

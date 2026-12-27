@@ -124,3 +124,37 @@ test('quick capture saves directly to native notes and global search opens the r
  await expect(page.getByRole('textbox',{name:'Note title'})).toHaveValue('Capture fixture');
  await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue(/Unique searchable paragraph/);
 });
+test('migration rollback never trashes a note edited since import',async({page})=>{
+ const id='60000000-0000-4000-8000-000000000006';
+ const backup={format:'thiepn.notes.backup',formatVersion:2,databaseVersion:3,data:{notes:[{id,type:'text',title:'Keep edited import',content:'Before',createdAt:100,updatedAt:100,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1}],checklistItems:[],labels:[],noteLabels:[],attachments:[],revisions:[],settings:[],reminders:[]}};
+ await page.goto('/home/notes/');await page.getByText('Import existing notes',{exact:true}).click();
+ await page.locator('[data-hn-backup]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await expect(page.locator('[data-hn-migration-status]')).toContainText('1 ready');
+ await page.locator('[data-hn-commit]').click();await page.getByRole('button',{name:/Keep edited import/}).click();
+ await page.getByRole('textbox',{name:'Note body'}).fill('After import — preserve this edit');
+ await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+ await page.locator('[data-hn-rollback]').click();
+ await expect(page.locator('[data-hn-migration-status]')).toContainText('0 unchanged imported notes moved to Trash');
+ await page.getByRole('button',{name:/Keep edited import/}).click();
+ await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('After import — preserve this edit');
+});
+test('fresh Home does not create native notes storage until explicit use',async({page})=>{
+ await page.addInitScript(()=>{const open=indexedDB.open.bind(indexedDB);const names:string[]=[];Object.assign(window,{fixtureNativeOpens:names});indexedDB.open=(name,version)=>{names.push(name);return open(name,version);};});
+ await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ expect(await page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).not.toContain('thiepn-hub-notes-v1');
+ await page.locator('[data-action=search]').first().click();
+ await expect.poll(()=>page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).toContain('thiepn-hub-notes-v1');
+});
+test('existing Hub quick note is copied without modifying the original and exported as Markdown',async({page})=>{
+ const id='70000000-0000-4000-8000-000000000007';
+ await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await page.evaluate(async id=>{
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('thiepn-adaptive-workspace');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  await new Promise<void>((resolve,reject)=>{const tx=db.transaction('records','readwrite'),s=tx.objectStore('records'),r=s.get('guest');r.onsuccess=()=>{const state=JSON.parse(r.result);state.notes.push({id,title:'Legacy quick fixture',body:'Markdown **body**',updatedAt:'2026-01-01T00:00:00.000Z'});state.revision++;s.put(JSON.stringify(state),'guest');};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});db.close();
+ },id);
+ await page.goto('/home/notes/');await page.getByText('Import existing notes',{exact:true}).click();await page.locator('[data-hn-preview-quick]').click();await expect(page.locator('[data-hn-migration-status]')).toContainText('1 ready');
+ await page.locator('[data-hn-commit]').click();await page.getByRole('button',{name:/Legacy quick fixture/}).click();await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('Markdown **body**');
+ const download=page.waitForEvent('download');await page.locator('[data-hn-export]').click();expect((await download).suggestedFilename()).toBe('Legacy quick fixture.md');
+ const original=await page.evaluate(async id=>{const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('thiepn-adaptive-workspace');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const result=await new Promise<string>((resolve,reject)=>{const r=db.transaction('records').objectStore('records').get('guest');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();return JSON.parse(result).notes.find((n:{id:string})=>n.id===id);},id);
+ expect(original).toMatchObject({id,title:'Legacy quick fixture',body:'Markdown **body**'});
+});

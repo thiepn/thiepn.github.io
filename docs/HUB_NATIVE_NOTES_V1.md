@@ -130,3 +130,23 @@ Release boundary: retain standalone Notes, old Hub records, IndexedDB v2 and
 staged N03 SQL until independently qualified. Do not apply production SQL,
 import live data, merge or deploy from this package. Reverting these changes
 does not delete native notes; preserve the additive stores and backups.
+
+## Release qualification follow-up
+
+- Home no longer opens a new native Notes database on entry. An existing
+  database may be inspected locally; opening Notes, explicit search or capture
+  can initialize the store. The repository and sync transport load on demand.
+  The offline shell still precaches all generated chunks.
+- Continue Working now projects native and legacy records together, preserves
+  original-record open and note-to-task handoffs, and rehydrates after layout
+  changes. The native palette result intentionally opens the writing route
+  rather than the old quick-note form.
+- Import canonicalizes UUID spelling (including related-record lookups), and
+  invalid Date-range timestamps fail validation in both client and staged SQL.
+  Cross-account captures recheck authority after asynchronous initialization
+  and before clearing the workspace draft.
+- No migration or live backend provisioning has occurred. Device-local
+  qualification uses synthetic Account responses and disposable PostgreSQL;
+  exact-head Development CI and independent Account owner qualification remain
+  release gates. Do not merge, deploy or retire standalone Notes based on a
+  local-only pass.

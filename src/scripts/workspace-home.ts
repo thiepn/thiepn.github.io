@@ -1,7 +1,6 @@
-import {HubNotesRepository} from '../lib/notes/repository';
-import {newNote,type HubNote} from '../lib/notes/model';
-import {NotesSync} from '../lib/notes/sync';
-import {nativeNotesTransport} from './native-notes-transport';
+import type {HubNotesRepository} from '../lib/notes/repository';
+import {newNote,noteTitle,type HubNote} from '../lib/notes/model';
+import type {NotesSync} from '../lib/notes/sync';
 import {saveTracker,saveTrackerLog,removeTracker,validateTrackerChange,validateTrackerLog} from '../lib/workspace/commands/trackers';
 import {workspaceAttention} from '../lib/workspace/attention';
 import {selectedShortcuts} from '../lib/workspace/selectors';
@@ -107,21 +106,31 @@ async function setup(root: HTMLElement) {
     function paintNative(){
         if(searchDialog.open)renderSearch();
         const overview=root.querySelector<HTMLElement>('[data-native-overview]');if(overview&&!overview.contains(document.activeElement)&&!editing&&nativeOwner())repaintOverview();
-        if(!editing&&!inputFocused()&&state&&nativeOwner())root.querySelectorAll<HTMLElement>('[data-widget-type=recent-captures] .ws-widget-body').forEach(body=>{const w=current().widgets.find(w=>w.id===body.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId);if(w&&!body.contains(document.activeElement))body.innerHTML=widgetBody(w);});
+        if(!editing&&!inputFocused()&&state&&nativeOwner())root.querySelectorAll<HTMLElement>('[data-widget-type=recent-captures] .ws-widget-body,[data-widget-type=continue] .ws-widget-body').forEach(body=>{const w=current().widgets.find(w=>w.id===body.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId);if(w&&!body.contains(document.activeElement))body.innerHTML=widgetBody(w);});
     }
     async function refreshNative(requestSync=false){
         const owner=nativeOwner();if(!owner){clearNative();return;}
         if(nativeRepo&&nativeRepo.scope!==owner)clearNative();
-        if(nativeOpening){await nativeOpening;if(requestSync&&nativeOwner()===owner){if(nativeSync)nativeSync.schedule(0);else if(nativeRepo&&view!=='notes'&&owner.startsWith('user:'))void refreshNative(true);}return;}
+        if(nativeOpening){await nativeOpening;if(requestSync&&nativeOwner()===owner){if(nativeSync)nativeSync.schedule(0);else if(!nativeRepo||(view!=='notes'&&owner.startsWith('user:')))void refreshNative(true);}return;}
         const ticket=nativeGeneration;
         const work=(async()=>{let repo=nativeRepo;try{
-            if(!repo){repo=new HubNotesRepository(owner);await repo.open();if(ticket!==nativeGeneration||nativeOwner()!==owner){repo.close();return;}nativeRepo=repo;}
+            if(!repo){
+                // A fresh Home must not create a Notes database or start an
+                // unsolicited private source read. Explicit search/capture may
+                // open it; otherwise only inspect an already existing store.
+                if(!requestSync&&view!=='notes'){
+                    if(typeof indexedDB.databases!=='function')return;
+                    const databases=await indexedDB.databases();
+                    if(!databases.some(db=>db.name==='thiepn-hub-notes-v1'))return;
+                }
+                const {HubNotesRepository}=await import('../lib/notes/repository');if(ticket!==nativeGeneration||nativeOwner()!==owner)return;repo=new HubNotesRepository(owner);await repo.open();if(ticket!==nativeGeneration||nativeOwner()!==owner){repo.close();return;}nativeRepo=repo;}
             const rows=await repo.list();if(ticket!==nativeGeneration||nativeOwner()!==owner||repo!==nativeRepo)return;
             nativeNotes=rows;paintNative();
             // Notes page owns its own editor-aware synchronization. Other Hub routes
             // sync native records only when already present or explicitly searched/captured.
             if(view!=='notes'&&owner.startsWith('user:')&&(rows.length||requestSync)&&!nativeSync){
                 const current=()=>ticket===nativeGeneration&&nativeOwner()===owner&&nativeRepo===repo;
+                const [{NotesSync},{nativeNotesTransport}]=await Promise.all([import('../lib/notes/sync'),import('./native-notes-transport')]);if(!current())return;
                 nativeSync=new NotesSync({owner:owner.slice(5),store:repo,transport:nativeNotesTransport(owner.slice(5)),canApply:current,status:()=>{},changed:async()=>{if(current()){const rows=await repo!.list();if(current()){nativeNotes=rows;paintNative();}}}});nativeSync.schedule(0);
             }else if(requestSync)nativeSync?.schedule(0);
         }catch{if(ticket===nativeGeneration){nativeNotes=[];paintNative();}}})();
@@ -617,9 +626,11 @@ async function setup(root: HTMLElement) {
                 note=pending&&pending.title===title&&pending.content===body?pending:newNote(id,Date.parse(updatedAt),{title:title,content:body,category:''});
                 sessionStorage.setItem(key,JSON.stringify(note));
             }catch{throw Error('Capture recovery storage unavailable. Your draft is retained.');}
+            const {HubNotesRepository}=await import('../lib/notes/repository');if(own!==epoch||nativeOwner()!==owner)throw Error('Workspace changed.');
             const repo=new HubNotesRepository(owner);try{await repo.open();if(own!==epoch||nativeOwner()!==owner)throw Error('Workspace changed.');await repo.capture(note);}finally{repo.close();}
             if(own!==epoch||nativeOwner()!==owner)throw Error('Note saved on the original device workspace; account changed.');
             signalNative();await refreshNative(true);
+            if(own!==epoch||nativeOwner()!==owner)throw Error('Note saved on the original device workspace; account changed.');
             await mutate(s=>{s.captureDraft='';},'Note captured in Hub',false,false,true);
             if(dirty)throw Error('Note saved; draft clear pending. Retry to recover.');
             try{sessionStorage.removeItem(key);}catch{/* saved note remains */}
@@ -799,8 +810,9 @@ async function setup(root: HTMLElement) {
                 return `<div class="ws-shortcuts" data-variant="${esc(w.view)}">${chosen.map((a, i) => `<a href="${esc(w.config.useActions === false ? a.url : a.action?.url ?? a.url)}" rel="noreferrer" class="ws-app" data-launch="${esc(a.id)}"><span class="ws-app-icon" data-color="${i % 4}">${icon(a.icon)}</span><div><strong>${esc(a.title)}</strong><small>${esc(a.category==='external'?'External link':w.config.useActions === false ? 'Open app' : a.action?.label ?? 'Open app')}</small></div></a>`).join('')}</div>${missing.map(id=>`<div class="ws-row"><span>Unavailable shortcut: ${esc(id)}</span>${button('configure-widget','Repair',w.id)}</div>`).join('')}${!chosen.length ? empty('No shortcuts', '') + button('configure-widget', 'Choose shortcuts', w.id) : ''}`;
             }
             case 'continue': {
-                const recent = [...state!.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, w.view === 'detailed' ? 6 : 4);
-                const local = recent.length ? recent.map(n => `<div class="ws-row"><span class="ws-app-icon">${icon('notebook')}</span><div><strong>${esc(n.title)}</strong><small>${esc(new Date(n.updatedAt).toLocaleDateString())}</small>${w.view === 'detailed' ? `<small>${esc(n.body.slice(0, 90))}</small>` : ''}</div>${button('edit-note', 'Open', n.id)}${button('context-note', 'Next', n.id, 'ws-text-button')}</div>`).join('')
+                const native=visibleNative().filter(n=>n.trashedAt===null&&n.archivedAt===null);
+                const recent=[...native.map(n=>({id:n.id,title:noteTitle(n),body:n.content,updatedAt:new Date(n.updatedAt).toISOString(),native:true})),...state!.notes.filter(n=>!native.some(m=>m.id===n.id&&m.title===n.title&&m.content===n.body)).map(n=>({...n,native:false}))].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,w.view==='detailed'?6:4);
+                const local = recent.length ? recent.map(n => `<div class="ws-row"><span class="ws-app-icon">${icon('notebook')}</span><div><strong>${esc(n.title)}</strong><small>${esc(new Date(n.updatedAt).toLocaleDateString())}</small>${w.view === 'detailed' ? `<small>${esc(n.body.slice(0, 90))}</small>` : ''}</div>${button(n.native?'open-native-note':'edit-note', 'Open', n.id)}${button(n.native?'context-native-note':'context-note', 'Next', n.id, 'ws-text-button')}</div>`).join('')
                     : empty('No recent notes', '', 'capture', 'New note');
                 return connectedHTML() + `${local}<a class="ws-text-button" href="/home/connections/">Connections →</a>`;
             }
@@ -1112,6 +1124,7 @@ async function setup(root: HTMLElement) {
         const origin=handoffOrigin;
         return origin.kind==='task' ? state.tasks.find(t=>t.id===origin.id) :
             origin.kind==='note' ? state.notes.find(n=>n.id===origin.id) :
+            origin.kind==='native-note'?nativeOrigin(origin.id):
             state.events.find(e=>e.id===origin.id);
     }
     function renderHandoffBar() {
@@ -1131,7 +1144,7 @@ async function setup(root: HTMLElement) {
             toast('Personal content is hidden or unavailable. Open the local workspace first.');return false;
         }
         const exists=kind==='task'?state.tasks.some(t=>t.id===id):
-            kind==='note'?state.notes.some(n=>n.id===id):state.events.some(e=>e.id===id);
+            kind==='note'?state.notes.some(n=>n.id===id):kind==='native-note'?!!nativeOrigin(id):state.events.some(e=>e.id===id);
         if(!exists){toast('That source record is no longer available.');return false;}
         handoffOrigin={kind,id,epoch};
         renderHandoffBar();
@@ -1154,15 +1167,17 @@ async function setup(root: HTMLElement) {
         openForm('Next actions · Hub task',details,()=>{});
         $('[data-dialog-submit]').hidden=true;
     }
-    function showNoteContext(id:string) {
-        if(!startHandoff('note',id))return;
-        const note=state!.notes.find(n=>n.id===id)!;
+    function nativeOrigin(id:string):Note|undefined{const n=visibleNative().find(n=>n.id===id&&n.trashedAt===null);return n?{id:n.id,title:noteTitle(n),body:n.content,updatedAt:new Date(n.updatedAt).toISOString()}:undefined;}
+    function openNativeNote(id:string){if(nativeOrigin(id))location.href='/home/notes/#note='+id;}
+    function showNoteContext(id:string,native=false) {
+        if(!startHandoff(native?'native-note':'note',id))return;
+        const note=(native?nativeOrigin(id):state!.notes.find(n=>n.id===id))!;
         const ownerUrl=providerAction('notes','capture-text');
         const html=`<div class="ws-context-summary"><strong>${esc(note.title)}</strong>
           <p>Hub local note · last edited ${esc(new Date(note.updatedAt).toLocaleDateString())}</p>
           <div class="ws-context-actions">
-            ${button('edit-note','Edit original note',id)}
-            ${button('create-task-from-note','Draft a Hub task',id)}
+            ${button(native?'open-native-note':'edit-note','Edit original note',id)}
+            ${button(native?'create-task-from-native-note':'create-task-from-note','Draft a Hub task',id)}
             <a class="ws-button" href="/home/tasks/">Hub Tasks</a>
             ${ownerUrl?`<a class="ws-button" href="${esc(ownerUrl)}" rel="noreferrer">Open owner Notes ↗</a>`:''}
           </div></div>`;
@@ -2101,6 +2116,17 @@ async function setup(root: HTMLElement) {
             case 'context-task':
                 showTaskContext(id);
                 break;
+            case 'open-native-note':
+                openNativeNote(id);
+                break;
+            case 'context-native-note':
+                showNoteContext(id,true);
+                break;
+            case 'create-task-from-native-note': {
+                if(!startHandoff('native-note',id))break;
+                const note=nativeOrigin(id);if(note)editTask('',noteTaskSeed(note));
+                break;
+            }
             case 'context-note':
                 showNoteContext(id);
                 break;
@@ -2133,6 +2159,7 @@ async function setup(root: HTMLElement) {
                 if(!origin || !originalHandoffRecord()){toast('Original record is no longer available.');handoffOrigin=null;renderHandoffBar();break;}
                 if(origin.kind==='task')editTask(origin.id);
                 else if(origin.kind==='note')editNote(origin.id);
+                else if(origin.kind==='native-note')openNativeNote(origin.id);
                 else editEvent(origin.id);
                 break;
             }

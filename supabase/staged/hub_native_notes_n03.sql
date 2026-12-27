@@ -34,7 +34,7 @@ begin
   if k in ('pinnedAt','archivedAt','trashedAt') and p_note->k='null'::jsonb then continue; end if;
   if jsonb_typeof(p_note->k) is distinct from 'number' or coalesce(p_note->>k,'') !~ '^[0-9]{1,16}$' then return false; end if;
   n:=(p_note->>k)::bigint;
-  if n>9007199254740991 or (k='revision' and n<1) then return false; end if;
+  if n>9007199254740991 or (k='revision' and n<1) or (k<>'revision' and n>8640000000000000) then return false; end if;
  end loop;
  if (p_note->>'updatedAt')::bigint<(p_note->>'createdAt')::bigint
  or (p_note->>'trashedAt' is not null and (p_note->>'pinnedAt' is not null or p_note->>'archivedAt' is not null))
