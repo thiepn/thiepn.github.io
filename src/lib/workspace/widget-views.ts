@@ -1,3 +1,4 @@
+import {noteTitle,type HubNote} from '../notes/model';
 import { addDays, dayKey } from './model';
 import { taskCounts } from './task-flow';
 import type { AppShortcut, Task, Widget, WorkspaceState } from './types';
@@ -69,10 +70,11 @@ function commitments(w:Widget,state:WorkspaceState,today:string):string {
       ${agenda.length>items.length?`<a class="ws-widget-more" href="/home/calendar/">${agenda.length-items.length} more in calendar →</a>`:''}
       </div>`;
 }
-function captures(w:Widget,state:WorkspaceState):string {
+function captures(w:Widget,state:WorkspaceState,nativeNotes:readonly HubNote[]):string {
     const kind=w.config.sourceKind==='notes'||w.config.sourceKind==='tasks'?w.config.sourceKind:'both';
     const items=[
-      ...(kind!=='tasks'?state.notes.map(n=>({id:n.id,title:n.title,at:n.updatedAt,kind:'note' as const})):[]),
+      ...(kind!=='tasks'?nativeNotes.filter(n=>n.trashedAt===null&&n.archivedAt===null).map(n=>({id:n.id,title:noteTitle(n),at:new Date(n.updatedAt).toISOString(),kind:'native' as const})):[]),
+      ...(kind!=='tasks'?state.notes.filter(n=>!nativeNotes.some(m=>m.trashedAt===null&&m.archivedAt===null&&m.id===n.id&&m.title===n.title&&m.content===n.body)).map(n=>({id:n.id,title:n.title,at:n.updatedAt,kind:'note' as const})):[]),
       ...(kind!=='notes'?state.activity.filter(a=>a.kind==='task' && a.title.startsWith('Captured task:'))
         .map(a=>({id:'',title:a.title.slice('Captured task: '.length),at:a.at,kind:'task' as const})):[]),
     ].filter(item=>Number.isFinite(Date.parse(item.at))).sort((a,b)=>b.at.localeCompare(a.at));
@@ -80,8 +82,8 @@ function captures(w:Widget,state:WorkspaceState):string {
     const shown=items.slice(0,limit(w));
     return `<div class="ws-widget-utility">
       ${shown.length?shown.map(item=>`<div class="ws-widget-record ws-widget-capture"><div class="ws-widget-record-main">
-         ${item.kind==='note'?`<button class="ws-widget-record-title" type="button" data-action="edit-note" data-id="${esc(item.id)}">${esc(item.title)}</button>`:`<strong class="ws-widget-record-title">${esc(item.title)}</strong>`}
-         <small>${item.kind==='note'?'Note':'Task captured'} · ${esc(new Date(item.at).toLocaleDateString())}</small>
+         ${item.kind==='native'?`<a class="ws-widget-record-title" href="/home/notes/#note=${esc(item.id)}">${esc(item.title)}</a>`:item.kind==='note'?`<button class="ws-widget-record-title" type="button" data-action="edit-note" data-id="${esc(item.id)}">${esc(item.title)}</button>`:`<strong class="ws-widget-record-title">${esc(item.title)}</strong>`}
+         <small>${item.kind==='native'?'Native note':item.kind==='note'?'Legacy note':'Task captured'} · ${esc(new Date(item.at).toLocaleDateString())}</small>
          </div>${item.kind==='note'?`<button type="button" class="ws-handoff-inline" data-action="context-note" data-id="${esc(item.id)}">Next</button>`:''}</div>`).join(''):blank('No captures yet.','capture','Capture')}
       ${state.captureDraft?`<p class="ws-widget-draft">Draft available. ${action('capture','Resume draft')}</p>`:''}
       </div>`;
@@ -110,11 +112,11 @@ function ownerHandoffs(w:Widget,apps:readonly AppShortcut[]):string {
       </div>`;
 }
 /** Pure view over the existing workspace; actions delegate to workspace-home's sole writer. */
-export function utilityWidget(w:Widget,state:WorkspaceState,apps:readonly AppShortcut[],today:string):string|null {
+export function utilityWidget(w:Widget,state:WorkspaceState,apps:readonly AppShortcut[],today:string,nativeNotes:readonly HubNote[]=[]):string|null {
     if(w.type==='task-inbox')return inbox(w,state);
     if(w.type==='task-priorities')return priorities(w,state,today);
     if(w.type==='upcoming-commitments')return commitments(w,state,today);
-    if(w.type==='recent-captures')return captures(w,state);
+    if(w.type==='recent-captures')return captures(w,state,nativeNotes);
     if(w.type==='quick-plan')return quickPlan(w,state);
     if(w.type==='owner-handoffs')return ownerHandoffs(w,apps);
     return null;

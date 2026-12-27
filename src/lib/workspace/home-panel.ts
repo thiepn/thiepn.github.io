@@ -1,3 +1,4 @@
+import {noteTitle,type HubNote} from '../notes/model';
 import { isHubVisibleApp } from './visible-apps';
 import { integratedLocalDay } from './integrated-overview';
 import { renderFolioDevice, type FolioDeviceStatus } from './folio-panel';
@@ -23,6 +24,7 @@ export function renderIntegratedHome(
       { status: 'disconnected', snapshot: null },
   notesSource: { status: NotesDeviceStatus; snapshot: NotesDeviceSummary | null } =
       { status: 'disconnected', snapshot: null },
+  nativeNotes:readonly HubNote[] = [],
 ): string {
   const day = integratedLocalDay(state);
   const zone = state.preferences.timezone;
@@ -53,10 +55,14 @@ export function renderIntegratedHome(
       ' progress"></progress><button type="button" class="ws-text-button" data-action="brief-log-tracker" data-id="' +
       esc(tracker.id) + '">Log</button></div>';
   }).join('');
-  const notes = day.recentNotes.map(note =>
+  const native= nativeNotes.filter(n=>n.trashedAt===null&&n.archivedAt===null);
+  const notes = [
+    ...native.map(n=>({id:n.id,title:noteTitle(n),updatedAt:new Date(n.updatedAt).toISOString(),native:true})),
+    ...state.notes.filter(n=>!native.some(m=>m.id===n.id&&m.title===n.title&&m.content===n.body)).map(n=>({...n,native:false})),
+  ].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,4).map(note =>
     '<div class="ws-brief-item"><span aria-hidden="true">·</span>' +
-    '<button type="button" data-action="edit-note" data-id="' + esc(note.id) + '">' +
-    esc(note.title || 'Untitled note') + '</button><small>' +
+    (note.native?'<a href="/home/notes/#note='+esc(note.id)+'">'+esc(note.title)+'</a>':
+      '<button type="button" data-action="edit-note" data-id="' + esc(note.id) + '">' + esc(note.title || 'Untitled note') + '</button>')+'<small>' +
     esc(new Date(note.updatedAt).toLocaleDateString()) + '</small></div>'
   ).join('');
   const languageMessage = status === 'signed-out' ? 'Sign in to Hub to check published language summaries.'
@@ -103,7 +109,7 @@ export function renderIntegratedHome(
     '<div class="ws-brief-actions"><button type="button" class="ws-text-button" data-action="brief-new-event">Add event</button><a href="/home/calendar/">Calendar</a></div>' +'</section>' +
     '<section class="ws-brief-card"><header><h3>Latest notes</h3>' + '</header>' +
     (notes || '<p class="ws-muted">No notes yet.</p>') +
-    '<div class="ws-brief-actions"><button type="button" class="ws-text-button" data-action="brief-capture">Capture note</button></div>' +'</section>' +
+    '<div class="ws-brief-actions"><button type="button" class="ws-text-button" data-action="brief-capture">Capture note</button><a href="/home/notes/">All notes</a></div>' +'</section>' +
     '<section class="ws-brief-card"><header><h3>Habits &amp; trackers</h3>' + '</header>' +
     (trackers || '<p class="ws-muted">No trackers yet.</p>') +
     '<div class="ws-brief-actions"><a href="/home/trackers/">All trackers</a></div>' +'</section>' +

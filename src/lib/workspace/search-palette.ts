@@ -1,3 +1,4 @@
+import {noteTitle,type HubNote} from '../notes/model';
 import { dayKey } from './model';
 import type { ApprovedSourceRow } from './approved-source-search';
 import type { AppShortcut, WorkspaceState, Task } from './types';
@@ -21,6 +22,7 @@ export interface PaletteResult {
 export interface PaletteOptions {
   apps: readonly AppShortcut[];
   sources?: readonly ApprovedSourceRow[];
+  nativeNotes?: readonly HubNote[];
   state: WorkspaceState | null;
   query: string;
   scope: PaletteScope;
@@ -35,7 +37,7 @@ export interface PaletteResults {
   query: string;
 }
 export const GROUP_NAMES: Record<PaletteGroup,string> = {
-  actions:'Actions',apps:'Apps',tasks:'Hub tasks',notes:'Hub local notes',calendar:'Hub local calendar',sources:'Approved source snapshots'
+  actions:'Actions',apps:'Apps',tasks:'Hub tasks',notes:'Hub notes',calendar:'Hub local calendar',sources:'Approved source snapshots'
 };
 const MAX_QUERY = 100;
 const MAX_PER_GROUP = 8;
@@ -78,13 +80,14 @@ export function findPalette(options:PaletteOptions):PaletteResults {
   const add=(item:PaletteResult|null)=>{if(item)rows.push(item);};
   const route=options.route;
   const commands=[
-    ['capture-note','Capture a note','Save a local Hub note · Ctrl/⌘ Shift Space','', 'capture'],
+    ['capture-note','Capture a note','Save to native Hub Notes · Ctrl/⌘ Shift Space','', 'capture'],
     ['capture-task','Capture task to Inbox','Create a task without a due date','', 'capture-task'],
     ['new-task','Add dated task','Create a Hub-local task with a due date','', 'new-task'],
     ['new-event','Add local calendar event','Calendar on this device, not Google','', 'new-event'],
     ['task-inbox','Process task Inbox','Plan unscheduled local tasks','/home/tasks/?filter=inbox',''],
     ['task-today','Today and overdue','Open Hub tasks due now','/home/tasks/?filter=today',''],
     ['task-upcoming','Upcoming tasks','Open future Hub task deadlines','/home/tasks/?filter=upcoming',''],
+    ['open-notes','Open Notes','Native writing workspace','/home/notes/',''],
     ['open-calendar','Open calendar','View Hub-local events and external import panel','/home/calendar/',''],
     ['open-workspace','Open workspace','Return to My Desk','/?desk',''],
     ['open-apps','Browse apps','Reviewed THIEPN app directory','/apps/',''],
@@ -123,7 +126,15 @@ export function findPalette(options:PaletteOptions):PaletteResults {
     }
   }
   if(state && (scope==='all'||scope==='notes')) {
+    for(const note of options.nativeNotes??[]){
+      if(note.trashedAt!==null)continue;
+      const title=noteTitle(note),score=relevance(query,title,note.content+' '+note.category)||(!query?1:query.split(' ').every(word=>fold(note.content+' '+note.category).includes(word))?20:0);
+      if(!score)continue;
+      rows.push({id:'native-note:'+note.id,group:'notes',title,detail:'Native Notes'+(note.archivedAt!==null?' · Archived':'')+(note.category?' · '+note.category:''),href:'/home/notes/#note='+note.id,icon:'notebook',score:score+4});
+    }
+    const nativeIds=new Map((options.nativeNotes??[]).map(n=>[n.id,n]));
     for(const note of state.notes) {
+      const matching=nativeIds.get(note.id);if(matching&&matching.trashedAt===null&&matching.title===note.title&&matching.content===note.body)continue;
       const score=relevance(query,note.title,note.body);
       if(!score)continue;
       rows.push({id:'note:'+note.id,group:'notes',title:note.title,detail:'Hub local note · '+new Date(note.updatedAt).toLocaleDateString(),

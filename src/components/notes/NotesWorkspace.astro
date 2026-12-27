@@ -13,6 +13,15 @@ import '../../styles/workspace-notes.css';
       <label class="hn-category-filter">Filter by category <select data-hn-filter><option value="">All categories</option></select></label>
       <div class="hn-list" data-hn-list></div>
       <button type="button" class="ws-text-button" data-hn-import>Import Markdown</button>
+      <details data-hn-migration><summary>Import existing notes</summary>
+        <p>Copy supported notes; originals remain unchanged. Keep the original backup for attachments, reminders, labels and revision history.</p>
+        <button type="button" class="ws-button" data-hn-preview-quick>Preview Hub quick notes</button>
+        <label>Standalone Notes JSON backup <input type="file" data-hn-backup accept=".json,application/json"/></label>
+        <p data-hn-migration-status role="status">No preview yet.</p>
+        <div data-hn-migration-rows></div>
+        <button type="button" class="ws-button" data-hn-commit hidden>Import previewed notes</button>
+        <button type="button" class="ws-button" data-hn-rollback hidden>Move last unchanged import to Trash</button>
+      </details>
       <input type="file" data-hn-file accept=".md,.markdown,.txt,text/plain,text/markdown" hidden/>
     </aside>
     <section class="hn-editor" aria-label="Writing editor">

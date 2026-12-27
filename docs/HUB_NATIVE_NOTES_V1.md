@@ -1,4 +1,4 @@
-# Hub Native Notes V1 — N01/N02/N03
+# Hub Native Notes V1 — N01–N05
 
 Status: local-first foundation, native writing UI and qualified staged Account sync; not a production cutover.
 
@@ -88,3 +88,45 @@ the user can export it.
   routine rollback.
 - N04 live migration and N05 integration remain separate. No legacy Notes or
   Hub quick-note records were read, imported, written or moved in N03.
+
+## N04 — Copy-only migration tooling (staged)
+
+Native Notes includes an explicit import preview for the existing owner-scoped
+Hub quick notes and exported standalone Notes JSON backups (format 1/database
+1 and format 2/database 2–3). It categorizes each record as ready, already
+present, conflict or unsupported; nothing is written during preview. Import
+rechecks target records and receipts in one IndexedDB transaction and rechecks
+the quick-note source before committing. IDs, text/Markdown, timestamps and
+compatible lifecycle states are preserved; label names are flattened to a
+category when they fit. Unsupported types, attached files, checklists,
+reminders, incompatible records and collisions are not overwritten or
+silently reduced. Original backups must be retained, including revision
+history, label relationships, settings and presentation metadata. The source
+app and workspace records are never altered by import.
+
+Receipts are owner/device-local metadata. Repeat import does not overwrite
+edits or recreate a rolled-back record. Rollback of the latest batch moves only
+unchanged copies to recoverable Trash; subsequent edits and originals remain.
+Cross-device receipt synchronization is not part of V1; stable source UUIDs
+prevent same-ID duplication in cloud sync. Preview is limited to 64 MiB and
+10,000 standalone notes; supported notes still obey N03 quotas. No live data
+has been migrated.
+
+## N05 — Native workspace integration (staged)
+
+New Hub note captures from the quick-capture dialog, widgets and contextual
+note form are written directly to the owner-scoped native repository. Task
+capture and explicit existing external app handoffs are unchanged. A
+session-scoped durable capture intent protects retries if saving the note
+succeeds but clearing the separate workspace draft fails. Existing quick notes
+remain readable and editable until an authorized retirement. The global
+Search & actions palette searches native title, body and category, includes
+archived notes, excludes Trash and opens a direct hash route offline. Recent
+captures includes native notes and avoids displaying identical active imports
+twice. Owner changes and privacy lock clear the native search cache; remote
+sync uses the existing N03 transport and local writes remain offline-first.
+
+Release boundary: retain standalone Notes, old Hub records, IndexedDB v2 and
+staged N03 SQL until independently qualified. Do not apply production SQL,
+import live data, merge or deploy from this package. Reverting these changes
+does not delete native notes; preserve the additive stores and backups.

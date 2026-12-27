@@ -89,3 +89,38 @@ test('N01 database upgrade preserves saved notes',async({page})=>{
  await page.goto('/home/notes/');await page.getByRole('button',{name:/Existing N01 note/}).click();
  await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('Retained');
 });
+test('migration preview, import, repeat and recoverable rollback with synthetic backup',async({page})=>{
+ const id='50000000-0000-4000-8000-000000000005';
+ const backup={format:'thiepn.notes.backup',formatVersion:2,databaseVersion:3,data:{notes:[{id,type:'text',title:'Imported fixture',content:'Original text',createdAt:100,updatedAt:100,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1}],checklistItems:[],labels:[],noteLabels:[],attachments:[],revisions:[],settings:[],reminders:[]}};
+ await page.goto('/home/notes/');
+ await page.getByText('Import existing notes',{exact:true}).click();
+ const upload=()=>page.locator('[data-hn-backup]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await upload();
+ await expect(page.locator('[data-hn-migration-status]')).toContainText('1 ready');
+ await expect(page.locator('[data-hn-list] button')).toHaveCount(0);
+ await page.locator('[data-hn-commit]').click();
+ await expect(page.locator('[data-hn-migration-status]')).toContainText('1 notes imported');
+ await expect(page.locator('[data-hn-list] button')).toHaveCount(1);
+ await upload();await expect(page.locator('[data-hn-migration-status]')).toContainText('1 already present');
+ await expect(page.locator('[data-hn-commit]')).toBeHidden();
+ await page.locator('[data-hn-rollback]').click();
+ await expect(page.locator('[data-hn-migration-status]')).toContainText('1 unchanged imported notes moved to Trash');
+ await page.locator('[data-hn-view=trash]').click();
+ await page.getByRole('button',{name:/Imported fixture/}).click();
+ await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('Original text');
+});
+test('quick capture saves directly to native notes and global search opens the result',async({page})=>{
+ await page.goto('/home/');
+ await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await page.getByRole('button',{name:'Quick capture in Hub'}).click();
+ await page.locator('[data-workspace-dialog] [data-capture-draft]').fill('Capture fixture\nUnique searchable paragraph');
+ await page.locator('[data-workspace-dialog] [data-capture-kind]').selectOption('note');
+ await page.locator('[data-dialog-submit]').click();
+ await expect(page.locator('[data-workspace-dialog]')).toBeHidden();
+ await page.locator('[data-action=search]').first().click();
+ await page.locator('#workspace-search').fill('Unique searchable paragraph');
+ const result=page.locator('[data-search-results] a[href*="#note="]').filter({hasText:'Capture fixture'});
+ await expect(result).toBeVisible();await result.click();
+ await expect(page.getByRole('textbox',{name:'Note title'})).toHaveValue('Capture fixture');
+ await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue(/Unique searchable paragraph/);
+});
