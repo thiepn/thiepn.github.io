@@ -51,7 +51,7 @@ export async function hubRpc(owner: string, name: string, data: Record<string, u
     if ([401,403].includes(response.status)) throw new ConnectionFailure(response.status===401?'session-required':'permission-required','Account connection needs attention. Open Account to reconnect Hub and review permissions.');
     throw new ConnectionFailure(response.status===429?'rate-limited':'service-unavailable','Cloud sync unavailable. Retrying…');
   }
-  const raw = await readBoundedJson(response, 5100000, requestSignal);
+  const raw = await readBoundedJson(response, name==='read_thiepn_hub_native_note'?13_100_000:5_100_000, requestSignal);
   let value:unknown;
   try {value=JSON.parse(raw);}catch{throw new ConnectionFailure('invalid-response','Account returned an unreadable response.');}
   if (own !== epoch || activeIdentity.status !== 'signed-in' || activeIdentity.id !== owner) throw new ConnectionFailure('session-changed','Account changed.');
@@ -81,7 +81,7 @@ export async function prepareAccountNavigation() {
   window.dispatchEvent(new CustomEvent('hub:before-account-navigation', { detail: { wait: (promise: Promise<void>) => work.push(promise) } }));
   await Promise.all(work);
 }
-const returnPaths = ['/', '/?desk', '/account/', '/connections/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/'];
+const returnPaths = ['/', '/?desk', '/account/', '/connections/', '/apps/', '/home/', '/home/tasks/', '/home/calendar/', '/home/trackers/', '/home/settings/', '/home/notes/'];
 function returnTo(): string {
   if (location.pathname === '/' && document.querySelector('[data-workspace]')) return '/?desk';
   const path = location.pathname.replace(/\/?$/, '/');

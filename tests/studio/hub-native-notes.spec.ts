@@ -63,7 +63,7 @@ test('guest notes do not expose a different owner and hide on privacy lock',asyn
  await page.getByRole('textbox',{name:'Note title'}).fill('Guest note');
  await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
  await page.evaluate(async()=>{
-  const request=indexedDB.open('thiepn-hub-notes-v1',1);
+  const request=indexedDB.open('thiepn-hub-notes-v1');
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
   const id='30000000-0000-4000-8000-000000000003',now=Date.now();
   await new Promise<void>((resolve,reject)=>{const tx=db.transaction('notes','readwrite');tx.objectStore('notes').add({id,type:'text',title:'Private other owner',content:'private',category:'',createdAt:now,updatedAt:now,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1},'user:22222222-2222-4222-8222-222222222222:'+id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});
@@ -77,4 +77,15 @@ test('guest notes do not expose a different owner and hide on privacy lock',asyn
  await expect(page.getByRole('textbox',{name:'Note title',includeHidden:true})).toHaveValue('');
  await page.locator('[data-workspace]').evaluate(e=>e.setAttribute('data-calendar-private','false'));
  await expect(page.locator('[data-hn-list] button')).toHaveCount(1);
+});
+test('N01 database upgrade preserves saved notes',async({page})=>{
+ const id='40000000-0000-4000-8000-000000000004';
+ await page.addInitScript(id=>{
+  // Open before module boot and hold the v1 upgrade transaction until the seed commits.
+  const r=indexedDB.open('thiepn-hub-notes-v1',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('notes').add({id,type:'text',title:'Existing N01 note',content:'Retained',category:'Devotions',createdAt:1,updatedAt:1,pinnedAt:null,archivedAt:null,trashedAt:null,revision:1},'guest:'+id);};
+  r.onsuccess=()=>r.result.close();
+ },id);
+ await page.goto('/home/notes/');await page.getByRole('button',{name:/Existing N01 note/}).click();
+ await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('Retained');
 });

@@ -1,4 +1,6 @@
 import {hubIdentity} from './portal-auth';
+import {NotesSync} from '../lib/notes/sync';
+import {nativeNotesTransport} from './native-notes-transport';
 import {namespace} from '../lib/workspace/store';
 import {HubNotesRepository,NoteRevisionConflict} from '../lib/notes/repository';
 import {findNotes,markdownFilename,noteTitle,MAX_NOTE_BYTES,uuid,type HubNote,type NoteView} from '../lib/notes/model';
@@ -12,6 +14,7 @@ if(root&&shell){
  const search=el<HTMLInputElement>('search'),filter=el<HTMLSelectElement>('filter'),file=el<HTMLInputElement>('file');
  let store:HubNotesRepository|null=null,notes:HubNote[]=[],active:HubNote|null=null,view:NoteView='active';
  let epoch=0,authority='',timer:ReturnType<typeof setTimeout>|undefined,flight:Promise<boolean>|null=null,dirty=false,blocked=false,busy=false;
+ let sync:NotesSync|null=null;
  let tab:string=crypto.randomUUID();
  try{const prior=sessionStorage.getItem('thiepn:hub-notes:tab');if(uuid(prior))tab=prior;else sessionStorage.setItem('thiepn:hub-notes:tab',tab);}catch{/* IDB remains available */}
  const journalKey=(scope:string)=>'thiepn:hub-notes:draft:v1:'+scope+':'+tab;
@@ -20,7 +23,7 @@ if(root&&shell){
  const scope=()=>allowed()?namespace(hubIdentity.status==='signed-in'?hubIdentity.id:null):null;
  const text=()=>({title:title.value,content:body.value,category:category.value});
  const snapshot=():Draft|null=>active?{id:active.id,revision:active.revision,...text()}:null;
- function journal(){if(!store||!active)return;try{localStorage.setItem(journalKey(store.scope),JSON.stringify(snapshot()));}catch{saveLabel.textContent='Draft not journaled; keep this tab open until saved.';}}
+ function journal(){if(!store||!active)return false;try{localStorage.setItem(journalKey(store.scope),JSON.stringify(snapshot()));return true;}catch{saveLabel.textContent='Draft not journaled; keep this tab open until saved.';return false;}}
  function clearJournal(owner:string){try{localStorage.removeItem(journalKey(owner));}catch{/* safe stale journal is compared on next open */}}
  function getJournal(owner:string):Draft|null{try{const raw=localStorage.getItem(journalKey(owner));if(!raw)return null;const d=JSON.parse(raw) as Draft;return uuid(d.id)&&Number.isSafeInteger(d.revision)&&typeof d.title==='string'&&typeof d.content==='string'&&typeof d.category==='string'?d:null;}catch{return null;}}
  function download(name:string,content:string){const url=URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -69,7 +72,7 @@ if(root&&shell){
    active=next;dirty=title.value!==d.title||body.value!==d.content||category.value!==d.category;
    if(dirty)journal();else clearJournal(repo.scope);
    saveLabel.textContent=dirty?'Saving…':'Saved on this device';
-   notes=notes.map(x=>x.id===next.id?next:x);renderList();return true;
+   notes=notes.map(x=>x.id===next.id?next:x);renderList();if(sync){status.textContent='Saved locally · sync pending.';sync.schedule();}return true;
   }catch(e){if(ticket===epoch){blocked=true;saveLabel.textContent=e instanceof Error?e.message:'Unable to save';enable();}return false;}})();
   flight=operation;const ok=await operation;if(flight===operation)flight=null;
   if(ok&&dirty&&ticket===epoch)return flush();
@@ -83,7 +86,7 @@ if(root&&shell){
  async function create(initial?:Pick<HubNote,'title'|'content'|'category'>){
   if(busy||!store||!allowed()||!await flush()||busy||!store||!allowed())return;
   const repo=store,ticket=epoch;busy=true;enable();
-  try{const n=await repo.create(initial);if(ticket!==epoch||repo!==store||!allowed())return;view='active';search.value='';filter.value='';updateViews();await refresh(repo,ticket);if(ticket!==epoch)return;show(n);title.focus();}
+  try{const n=await repo.create(initial);if(ticket!==epoch||repo!==store||!allowed())return;view='active';search.value='';filter.value='';updateViews();await refresh(repo,ticket);if(ticket!==epoch)return;show(n);title.focus();if(sync){status.textContent='Saved locally · sync pending.';sync.schedule();}}
   catch(e){if(ticket===epoch)status.textContent=e instanceof Error?e.message:'Cannot create note';}
   finally{if(ticket===epoch){busy=false;enable();}}
  }
@@ -93,12 +96,12 @@ if(root&&shell){
   const repo=store,ticket=epoch,n=active,t=Date.now();busy=true;enable();
   try{const patch=action==='pin'?{pinnedAt:n.pinnedAt===null?t:null}:action==='archive'?{archivedAt:t}:action==='trash'?{trashedAt:t}:{trashedAt:null,archivedAt:null};
    const result=await repo.update(n.id,patch,n.revision);if(ticket!==epoch||!allowed())return;
-   notes=notes.map(x=>x.id===result.id?result:x);show(action==='pin'?result:null);focusMode(false);
+   notes=notes.map(x=>x.id===result.id?result:x);show(action==='pin'?result:null);focusMode(false);if(sync){status.textContent='Saved locally · sync pending.';sync.schedule();}
   }catch(e){if(ticket===epoch){status.textContent=e instanceof Error?e.message:'Cannot change note';if(e instanceof NoteRevisionConflict)await refresh(repo,ticket);}}
   finally{if(ticket===epoch){busy=false;enable();}}
  }
  async function start(){
-  const ticket=++epoch;clearTimeout(timer);
+  const ticket=++epoch;clearTimeout(timer);sync?.stop();sync=null;el('sync').hidden=true;
   // Keep pending text in the old owner's synchronous journal; never rebind it.
   if(dirty&&store&&active)journal();
   const old=store;store=null;old?.close();active=null;notes=[];dirty=false;blocked=false;busy=false;flight=null;
@@ -107,12 +110,24 @@ if(root&&shell){
   const repo=new HubNotesRepository(owner);
   try{await repo.open();if(ticket!==epoch||scope()!==owner){repo.close();return;}
    notes=await repo.list();if(ticket!==epoch||scope()!==owner){repo.close();return;}
-   store=repo;layout.hidden=false;status.textContent='Private to this workspace on this device. Cloud sync for native Notes is not enabled yet.';
+   store=repo;layout.hidden=false;status.textContent=owner==='guest'?'Saved on this device · sign in to sync Notes.':'Saved on this device · checking account sync…';
    view='active';updateViews();show(null);
    const pending=getJournal(owner);
    if(pending){const n=notes.find(x=>x.id===pending.id);
     if(n&&n.title===pending.title&&n.content===pending.content&&n.category===pending.category)clearJournal(owner);
     else if(n){show(n);title.value=pending.title;body.value=pending.content;category.value=pending.category;stats();dirty=true;blocked=n.revision!==pending.revision;enable();saveLabel.textContent=blocked?'Draft recovered; save as a separate note.':'Recovered unsaved draft';if(!blocked)void flush();}
+   }
+   if(owner.startsWith('user:')){
+    const account=owner.slice(5);el('sync').hidden=false;
+    const current=()=>ticket===epoch&&store===repo&&scope()===owner;
+    sync=new NotesSync({owner:account,store:repo,transport:nativeNotesTransport(account),
+     canApply:()=>current()&&!dirty&&!blocked&&!busy&&!flight,
+     status:message=>{if(current())status.textContent=message;},
+     changed:async()=>{const value=await repo.list();if(!current())return;notes=value;
+      const selected=active&&notes.find(n=>n.id===active?.id);
+      if(!dirty&&!busy&&!blocked&&selected&&selected.revision!==active?.revision){show(selected);}else renderList();
+     }});
+    sync.schedule(0);
    }
   }catch(e){repo.close();if(ticket===epoch)status.textContent=e instanceof Error?e.message:'Notes storage is unavailable.';}
  }
@@ -132,11 +147,18 @@ if(root&&shell){
   try{const content=await chosen.text();if(ticket===epoch&&allowed())await create({title:chosen.name.replace(/\.(md|markdown|txt)$/i,'').slice(0,500),content,category:''});}catch{status.textContent='Could not read Markdown file.';}
  })());
  el('copy').addEventListener('click',()=>void(async()=>{if(!store||!active||!allowed()||busy)return;const repo=store,ticket=epoch,d=text();busy=true;enable();
-  try{const n=await repo.create(d);if(ticket!==epoch||!allowed())return;clearJournal(repo.scope);await refresh(repo,ticket);if(ticket===epoch)show(n);}
+  try{const n=await repo.create(d);if(ticket!==epoch||!allowed())return;clearJournal(repo.scope);await refresh(repo,ticket);if(ticket===epoch){show(n);if(sync){status.textContent='Saved locally · sync pending.';sync.schedule();}}}
   catch(e){if(ticket===epoch)status.textContent=e instanceof Error?e.message:'Cannot save copy';}
   finally{if(ticket===epoch){busy=false;enable();}}
  })());
  el('retry').addEventListener('click',()=>{if(!blocked||!allowed())return;blocked=false;enable();void flush();});
+ el('sync').addEventListener('click',()=>void(async()=>{if(await flush())await sync?.flush();})());
+ window.addEventListener('online',()=>sync?.schedule(0));
+ window.addEventListener('focus',()=>sync?.schedule());
+ window.addEventListener('hub:before-account-navigation',e=>{(e as CustomEvent<{wait(p:Promise<void>):void}>).detail.wait(flush().then(ok=>{if(!ok&&!journal())throw Error('Export unsaved Notes edits before switching accounts.');}));});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync?.schedule();});
+ const poll=setInterval(()=>{if(!document.hidden)sync?.schedule(0);},60_000);
+ window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(poll);sync?.stop();}});
  window.addEventListener('hub:identity',authorityChange);new MutationObserver(authorityChange).observe(shell,{attributes:true,attributeFilter:['data-calendar-private']});
  window.addEventListener('beforeunload',e=>{if(dirty){journal();e.preventDefault();e.returnValue='';}});
  window.addEventListener('pagehide',()=>{if(dirty)journal();});

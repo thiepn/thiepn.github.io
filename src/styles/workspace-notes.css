@@ -44,3 +44,5 @@
 .ws[data-view=notes] .hn[data-focus=true] .hn-paper [data-hn-body]{min-height:65vh}
 .hn[data-focus=true] .hn-editor-tools :is([data-hn-pin],[data-hn-archive],[data-hn-trash],[data-hn-restore],[data-hn-back]){display:none}
 @media(max-width:760px){.ws[data-view=notes] .hn .hn-paper [data-hn-body]{font-size:18px;min-height:45vh}}
+
+.hn-sync-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.hn-sync-bar [data-hn-status]{margin:0}.hn-sync-bar button{flex-shrink:0}

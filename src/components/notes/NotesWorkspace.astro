@@ -2,7 +2,7 @@
 import '../../styles/workspace-notes.css';
 ---
 <section class="hn" data-hub-notes aria-label="Notes">
-  <p data-hn-status role="status" aria-live="polite">Opening Notes…</p>
+  <div class="hn-sync-bar"><p data-hn-status role="status" aria-live="polite">Opening Notes…</p><button type="button" class="ws-button" data-hn-sync hidden>Sync now</button></div>
   <div class="hn-layout" data-hn-layout hidden>
     <aside class="hn-library" aria-label="Note library">
       <div class="hn-library-header"><h2>Library</h2><button type="button" class="ws-primary" data-hn-new>+ New note</button></div>

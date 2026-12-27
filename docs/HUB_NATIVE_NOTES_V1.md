@@ -1,6 +1,6 @@
-# Hub Native Notes V1 — N01/N02
+# Hub Native Notes V1 — N01/N02/N03
 
-Status: local-first foundation and native writing UI; not a production cutover.
+Status: local-first foundation, native writing UI and qualified staged Account sync; not a production cutover.
 
 ## Architecture and scope
 - My Desk owns /home/notes/ and renders the existing WorkspaceShell. No standalone Notes UI or iframe.
@@ -12,7 +12,79 @@ Status: local-first foundation and native writing UI; not a production cutover.
 - No additional service, database account, subscription, dependencies, or CI infrastructure.
 
 ## What remains
-N03: authenticated Notes backend adapter with managed Account authorization and sync/offline conflict policy. N04: explicitly authorized, dry-run/verified migration of legacy Notes and existing Hub quick notes; preserve source IDs, timestamps and lifecycle. N05: native quick capture and global search adapter, then qualified cutover. Existing Hub quick notes, Notes provider handoffs, existing task/calendar/document surfaces and standalone Notes remain unchanged. No live data migration or deployment is part of N01/N02.
+N03: implemented on the review branch with the backend staged, not provisioned. N04: explicitly authorized, dry-run/verified migration of legacy Notes and existing Hub quick notes; preserve source IDs, timestamps and lifecycle. N05: native quick capture and global search adapter, then qualified cutover. Existing Hub quick notes, Notes provider handoffs, existing task/calendar/document surfaces and standalone Notes remain unchanged. No live data migration or deployment is part of N01/N02/N03.
 
 ## Verification and rollback
-Run root typecheck/validate, portal checks, production build, native Playwright suite and affected workspace regression suites. Validate guest/offline and owner isolation; authenticated server sync is not claimed. Roll back by reverting this isolated change before deployment; retain the local Notes IndexedDB database and journal, do not erase user data. A future rollback after real use must keep read/export access before removing navigation.
+Run root typecheck/validate, portal checks, production build, native Playwright suite and affected workspace regression suites. Validate guest/offline and owner isolation; production authenticated server sync is not claimed. Roll back by reverting this isolated change before deployment; retain the local Notes IndexedDB database and journal, do not erase user data. A future rollback after real use must keep read/export access before removing navigation.
+
+## N03 — Account-backed per-note synchronization
+
+The native module uses the existing managed Hub Account session and the current
+Hub RPC transport. In production the existing `private.hub_workspace_owner`
+gate derives the owner from the JWT, checks the registered Hub OAuth client,
+active session, account restrictions/deletion requests, Hub connection and
+permission grants. The new RPCs require `app_data.read` or both read and write;
+there are no direct table grants, separate app credentials, owner parameters,
+legacy Notes consent workarounds or service-role keys in the browser. Guest
+notes never enter the cloud engine. Account switch/privacy lock aborts pending
+network work and hides old-owner data. The existing Account offline identity
+cache permits local work only for a previously verified unchanged credential.
+
+Backend handoff: `supabase/staged/hub_native_notes_n03.sql` is intentionally
+**not** an executable deployment migration. Account owns the canonical SQL
+migration stream; after review and explicit deployment authorization, its
+maintainer must adopt this exact staged SQL through that stream, verify the
+live gate and grants, verify Account deletion/export inventory and free-tier
+capacity, and then provision the RPCs before publishing the Hub client. Do
+not run this file from Hub CI or against production during N03 qualification.
+There is no new Supabase project, Worker, paid service or modification of the
+standalone Notes backend.
+
+### Sync contract
+
+| RPC | Inputs | Result |
+|---|---|---|
+| list_thiepn_hub_native_notes | nullable UUID cursor | owner, up to 200 ordered note IDs and versions |
+| read_thiepn_hub_native_note | note UUID | owner, note ID, version, full validated note |
+| sync_thiepn_hub_native_note | note UUID, expected server version (0 for create), note payload | owner, ID, applied/conflict, version |
+
+The browser maintains per-note **local revision** and separate durable
+**server version** in an additive IndexedDB v2 metadata store. The row
+version is never taken from the submitted note. Sync lists compact metadata
+and reads only changed records; writes are one note at a time with server
+compare-and-set. Identical retry after a lost response is idempotent.
+No last-writer-wins overwrite: when independent devices edit the same baseline,
+the remote note retains its ID and the local variant becomes a separate active
+conflict copy with its text and category preserved. The copy and new baseline
+commit in one IndexedDB transaction; the copy syncs like any new note.
+A missing or regressed previously acknowledged server record stops sync;
+no deleted cloud history is silently resurrected. No permanent note deletion
+is exposed. Sync is debounced, retried on reconnect/focus and manually available;
+visible-page polling is 60 seconds; local edits remain usable if unavailable.
+Status distinguishes local persistence from confirmed cloud sync.
+
+Capacity: 2 MiB UTF-8 per note body (existing limit), 10,000 records and 64 MiB
+serialized data per account on the server. These are protective caps, not a
+promise of unlimited free storage. Shared-project aggregate quotas still
+require owner review. When unavailable or capped the local copy remains;
+the user can export it.
+
+### Qualification and release boundary
+
+- Run `npm test`, typecheck, validation, production build, native Notes and
+  Hub Account browser tests. The browser fixtures emulate server endpoints
+  using synthetic accounts, not production.
+- Run the staged SQL in a disposable PostgreSQL/WASM instance with the
+  Account permission-gate contract fixture as documented at the top of
+  `tests/sql/hub-native-notes-n03.mjs`. It verifies actual SQL DDL, role
+  grants, per-owner access, CAS, idempotence, payload validation and FK
+  deletion behavior; the production gate itself is an existing dependency
+  and must be requalified by Account before release.
+- To roll back **before deployment**, revert N03 on the review branch, retain
+  IndexedDB v2 and its note store; a rollback to N01/N02 must retain the v2-compatible database
+  opening code (an unmodified v1 client cannot open v2). Do not drop stored notes or sync metadata. After
+  activation an authorized rollback must disable new sync calls while
+  retaining local and server copies/export access; never drop the table as
+  routine rollback.
+- N04 live migration and N05 integration remain separate. No legacy Notes or
+  Hub quick-note records were read, imported, written or moved in N03.
