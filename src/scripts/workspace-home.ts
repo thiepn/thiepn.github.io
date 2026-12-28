@@ -1094,10 +1094,16 @@ async function setup(root: HTMLElement) {
         }
     }
     {
-        // A document initially served at /apps/ has no reading host. A
-        // hash-only navigation there must load the trusted document first.
+        // Firefox can treat a return to the original Home URL as hash-only
+        // navigation after history changes. A detached host is no longer
+        // authoritative; reload the trusted document before reopening it.
         window.addEventListener('hashchange', () => {
-            if (location.pathname === '/home/' && location.hash === '#reading' && !readingShell) location.reload();
+            if (location.pathname !== '/home/' || location.hash !== '#reading') return;
+            if (!readingShell?.isConnected) location.reload();
+            else if (view === 'home' && state && !account.open) {
+                account.showModal(); syncReadingPanels();
+                history.replaceState(null, '', '/home/'); committedUrl = '/home/';
+            }
         });
         root.addEventListener('click', event => {
             const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
@@ -1112,6 +1118,9 @@ async function setup(root: HTMLElement) {
             void navigateWorkspace(url);
         });
         window.addEventListener('popstate', () => {
+            // A reading intent is handled by hashchange, not workspace shell
+            // navigation (which closes the dialog and rewrites the URL).
+            if (location.pathname === '/home/' && location.hash === '#reading') return;
             if (routes[location.pathname] && (location.pathname !== '/' || location.search)) void navigateWorkspace(new URL(location.href), true);
         });
     }

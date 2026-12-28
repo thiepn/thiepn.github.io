@@ -180,3 +180,32 @@ does not delete native notes; preserve the additive stores and backups.
   run 52186308974 passed; Library run 52186308869 was cancelled before tests.
   Exact-head Development, Reading Pilot and Library results must be checked
   after this update; no required check is waived.
+
+### Production-compatible Account prerequisite and Library return qualification
+
+- Read-only metadata inspection of the existing THIEPN Account project
+  confirmed that the deployed `private.hub_workspace_owner(text)` function
+  body is byte-for-byte identical to the pinned Account source used in the
+  isolated integration replay. Its definer/search-path settings, required
+  schema columns/types, configured active Hub OAuth client and callback
+  match; neither anon nor authenticated can directly execute the gate.
+  No user records, tokens or notes were queried. The native Notes table
+  and all three public native Notes RPCs are absent, as intended. This
+  confirms the deployed prerequisite without installing the staged SQL.
+  All nine isolated integration groups passed again.
+- On head `8ae873dd`, Reading Pilot run 52228759919 passed, Library run
+  52228759894 passed 59/60 but failed Firefox return-to-Home. Its failure
+  locator showed controlled-pilot markup, not the staged Library panel.
+  Block service-worker registration only in the route-fulfilled paired
+  Library fixture to prevent real-origin workers/cache bypassing the staged
+  build; independent Studio offline tests retain normal workers.
+- An additional isolated hash-only return reproduced a second failure on the
+  previous build: the workspace popstate listener could close the dialog,
+  replace the reading URL, and prevent fresh host initialization. The
+  corrected hash handler reloads a detached host and the popstate listener
+  defers reading intents to it. Both link and hash-only return tests passed
+  in Chromium and Firefox (4/4) against the staged build, with no bridge
+  load or service-worker registration. The full real-owner paired suite
+  remains a required CI gate, including WebKit.
+- No release authorization is implied. No deployment, Account provisioning,
+  user data migration or standalone Notes retirement has occurred.
