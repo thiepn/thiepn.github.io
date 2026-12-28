@@ -111,18 +111,16 @@ async function setup(root: HTMLElement) {
     async function refreshNative(requestSync=false){
         const owner=nativeOwner();if(!owner){clearNative();return;}
         if(nativeRepo&&nativeRepo.scope!==owner)clearNative();
-        if(nativeOpening){await nativeOpening;if(requestSync&&nativeOwner()===owner){if(nativeSync)nativeSync.schedule(0);else if(!nativeRepo||(view!=='notes'&&owner.startsWith('user:')))void refreshNative(true);}return;}
         const ticket=nativeGeneration;
+        // Passive database discovery must never hold the explicit search/capture
+        // opening lock: some browsers delay enumeration during storage startup.
+        if(!nativeRepo&&!nativeOpening&&!requestSync&&view!=='notes'){
+            try{if(typeof indexedDB.databases!=='function'||!(await indexedDB.databases()).some(db=>db.name==='thiepn-hub-notes-v1'))return;}catch{return;}
+            if(ticket!==nativeGeneration||nativeOwner()!==owner)return;
+        }
+        if(nativeOpening){await nativeOpening;if(requestSync&&nativeOwner()===owner){if(nativeSync)nativeSync.schedule(0);else if(!nativeRepo||(view!=='notes'&&owner.startsWith('user:')))void refreshNative(true);}return;}
         const work=(async()=>{let repo=nativeRepo;try{
             if(!repo){
-                // A fresh Home must not create a Notes database or start an
-                // unsolicited private source read. Explicit search/capture may
-                // open it; otherwise only inspect an already existing store.
-                if(!requestSync&&view!=='notes'){
-                    if(typeof indexedDB.databases!=='function')return;
-                    const databases=await indexedDB.databases();
-                    if(!databases.some(db=>db.name==='thiepn-hub-notes-v1'))return;
-                }
                 const {HubNotesRepository}=await import('../lib/notes/repository');if(ticket!==nativeGeneration||nativeOwner()!==owner)return;repo=new HubNotesRepository(owner);await repo.open();if(ticket!==nativeGeneration||nativeOwner()!==owner){repo.close();return;}nativeRepo=repo;}
             const rows=await repo.list();if(ticket!==nativeGeneration||nativeOwner()!==owner||repo!==nativeRepo)return;
             nativeNotes=rows;paintNative();
@@ -3243,7 +3241,7 @@ async function setup(root: HTMLElement) {
             openForm('Review sync changes', '<p>Both versions are preserved. Export a backup before choosing which version should be shared with your devices.</p>' + select('Use workspace', 'choice', [['local','Keep this device’s version'],['remote','Use the account version']], 'local') + button('export','Export this device’s backup') + button('export-cloud-recovery','Export the account backup'), async data => { dialog.close(); await cloud?.resolve(data.get('choice') === 'remote' ? 'remote' : 'local'); });
         })();
     });
-    const nativeObserver=new MutationObserver(()=>{if(!nativeOwner())clearNative();else void refreshNative();});
+    const nativeObserver=new MutationObserver(()=>{if(!nativeOwner())clearNative();else void refreshNative(searchDialog.open);});
     nativeObserver.observe(root,{attributes:true,attributeFilter:['data-calendar-private']});
     window.addEventListener('hub:native-notes-changed',()=>void refreshNative(false));
     const nativeChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('thiepn-hub-native-notes-changed'):null;

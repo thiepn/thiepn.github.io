@@ -150,3 +150,33 @@ does not delete native notes; preserve the additive stores and backups.
   exact-head Development CI and independent Account owner qualification remain
   release gates. Do not merge, deploy or retire standalone Notes based on a
   local-only pass.
+
+### Account and cross-browser qualification follow-up
+
+- Exact Account source replay: Account PR #83, commit
+  `762fed84f3887939491e7e67d372109cd06e27a6` (unmerged source snapshot,
+  not an attestation of deployed Account SQL). The replay verifies the four
+  original Git blob hashes before loading the Account fixture, workspace
+  migration, connected-app session guard and original authorization suite.
+  Only the disposable database-name assertion is adapted for PGlite. The
+  actual authorization functions and staged Notes SQL are unchanged.
+- Nine isolated integration groups passed, covering the original Account
+  suite, owner isolation, grants/session revocation and expiry, invalid
+  claims, direct-table and anonymous denial, idempotent writes, CAS conflict
+  protection, invalid payloads, and owner-specific deletion cascade.
+- Reproduce with a local checkout of the pinned Account source and a free
+  local `@electric-sql/pglite` installation outside Hub:
+  `ACCOUNT_SQL_ROOT=/absolute/path/to/account PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.js node tests/sql/hub-native-notes-account.mjs`.
+  No hosted database, secrets, real Account identity or production write
+  is used. This qualifies the staged integration against pinned source;
+  independent verification of deployed authorization is not implied.
+- Development CI run 52186308874 identified Firefox/WebKit offline reload
+  and WebKit explicit search initialization failures. The follow-up tests
+  confirm cache readiness, use a genuine loopback outage for Firefox/WebKit,
+  wait for identity authority before explicit search, and independently test
+  that passive database enumeration cannot block explicit search.
+  All six targeted Chromium/Firefox cases passed locally. WebKit is still
+  a required CI gate (local system libraries unavailable). Reading Pilot
+  run 52186308974 passed; Library run 52186308869 was cancelled before tests.
+  Exact-head Development, Reading Pilot and Library results must be checked
+  after this update; no required check is waived.

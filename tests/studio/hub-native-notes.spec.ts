@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {createServer,get} from 'node:http';
 test.beforeEach(async({context})=>{
  await context.route('https://**/*',r=>r.abort());
 });
@@ -42,20 +43,35 @@ test('stale tab preserves both versions',async({page,context})=>{
  await expect(other.getByRole('textbox',{name:'Note body'})).toHaveValue('Second writer');
  await page.reload();await expect(page.locator('[data-hn-list] button')).toHaveCount(2);
 });
-test('offline reload and mobile writing',async({page,context})=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/home/notes/');
- await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
- await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
- await page.getByRole('button',{name:'+ New note'}).click();
- await page.getByRole('textbox',{name:'Note title'}).fill('Offline');
- await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
- await context.setOffline(true);await page.getByRole('textbox',{name:'Note body'}).fill('No network');
- await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
- await page.reload();await page.getByRole('button',{name:/Offline/}).click();
- await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('No network');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.getByRole('button',{name:'Focus writing'}).click();
- await expect(page.getByRole('textbox',{name:'Note body'})).toBeVisible();
+test('offline reload and mobile writing',async({page,context,browserName,baseURL})=>{
+ // Firefox/WebKit offline emulation may bypass worker navigation entirely.
+ // Exercise actual HTTP unavailability on an isolated loopback origin instead.
+ const server=browserName==='chromium'?null:createServer((req,res)=>{
+  const target=new URL(req.url!,baseURL);
+  if(target.origin!==baseURL){res.writeHead(403).end();return;}
+  const upstream=get(target,response=>{res.writeHead(response.statusCode!,response.headers);response.pipe(res);});
+  upstream.on('error',()=>res.destroy());
+ });
+ try{
+  if(server)await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  const address=server?.address(),origin=address&&typeof address!=='string'?'http://127.0.0.1:'+address.port:baseURL!;
+  await page.setViewportSize({width:390,height:844});await page.goto(origin+'/home/notes/');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await page.reload();await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  await expect.poll(()=>page.evaluate(async()=>!!(await caches.match('/home/notes/')))).toBe(true);
+  await page.getByRole('button',{name:'+ New note'}).click();
+  await page.getByRole('textbox',{name:'Note title'}).fill('Offline');
+  await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+  if(server){const closed=new Promise<void>(resolve=>server.close(()=>resolve()));server.closeAllConnections();await closed;await expect(context.request.get(origin+'/home/notes/')).rejects.toThrow(/ECONNREFUSED/);}
+  else await context.setOffline(true);
+  await page.getByRole('textbox',{name:'Note body'}).fill('No network');
+  await expect(page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+  await page.reload();await page.getByRole('button',{name:/Offline/}).click();
+  await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('No network');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'Focus writing'}).click();
+  await expect(page.getByRole('textbox',{name:'Note body'})).toBeVisible();
+ }finally{if(server?.listening){server.closeAllConnections();server.close();}else if(!server)await context.setOffline(false);}
 });
 test('guest notes do not expose a different owner and hide on privacy lock',async({page})=>{
  await page.goto('/home/notes/');
@@ -141,8 +157,10 @@ test('migration rollback never trashes a note edited since import',async({page})
 test('fresh Home does not create native notes storage until explicit use',async({page})=>{
  await page.addInitScript(()=>{const open=indexedDB.open.bind(indexedDB);const names:string[]=[];Object.assign(window,{fixtureNativeOpens:names});indexedDB.open=(name,version)=>{names.push(name);return open(name,version);};});
  await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
+ await expect(page.locator('[data-workspace]')).toHaveAttribute('data-calendar-private','false');
  expect(await page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).not.toContain('thiepn-hub-notes-v1');
  await page.locator('[data-action=search]').first().click();
+ await expect(page.locator('[data-search-dialog]')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).toContain('thiepn-hub-notes-v1');
 });
 test('existing Hub quick note is copied without modifying the original and exported as Markdown',async({page})=>{
@@ -157,4 +175,14 @@ test('existing Hub quick note is copied without modifying the original and expor
  const download=page.waitForEvent('download');await page.locator('[data-hn-export]').click();expect((await download).suggestedFilename()).toBe('Legacy quick fixture.md');
  const original=await page.evaluate(async id=>{const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('thiepn-adaptive-workspace');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const result=await new Promise<string>((resolve,reject)=>{const r=db.transaction('records').objectStore('records').get('guest');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();return JSON.parse(result).notes.find((n:{id:string})=>n.id===id);},id);
  expect(original).toMatchObject({id,title:'Legacy quick fixture',body:'Markdown **body**'});
+});
+test('explicit search does not wait for passive database enumeration',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(indexedDB,'databases',{value:()=>new Promise(()=>{})});const open=indexedDB.open.bind(indexedDB);indexedDB.open=(name,version)=>{if(name==='thiepn-hub-notes-v1')Object.assign(window,{fixtureNativeOpened:true});return open(name,version);};});
+ await page.goto('/home/');await expect(page.locator('[data-workspace]')).toHaveAttribute('data-calendar-private','false');
+ await page.locator('[data-action=search]').first().click();await expect(page.locator('[data-search-dialog]')).toBeVisible();
+ await expect.poll(()=>page.evaluate(async()=>{
+  // Opening does not depend on enumeration; inspect the existing database version
+  // without accidentally creating it in the assertion.
+  return (window as unknown as {fixtureNativeOpened?:boolean}).fixtureNativeOpened===true;
+ })).toBe(true);
 });
