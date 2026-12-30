@@ -1,0 +1,52 @@
+---
+import '../../styles/workspace-notes.css';
+---
+<section class="hn" data-hub-notes aria-label="Notes">
+  <div class="hn-sync-bar"><p data-hn-status role="status" aria-live="polite">Opening Notes…</p><button type="button" class="ws-button" data-hn-sync hidden>Sync now</button></div>
+  <div class="hn-layout" data-hn-layout hidden>
+    <aside class="hn-library" aria-label="Note library">
+      <div class="hn-library-header"><h2>Library</h2><button type="button" class="ws-primary" data-hn-new>+ New note</button></div>
+      <label class="ws-sr" for="hn-search">Search notes</label><input id="hn-search" type="search" placeholder="Search notes…" data-hn-search autocomplete="off"/>
+      <nav class="hn-filters" aria-label="Note views">
+        <button type="button" data-hn-view="active" aria-pressed="true">Notes</button><button type="button" data-hn-view="archive" aria-pressed="false">Archive</button><button type="button" data-hn-view="trash" aria-pressed="false">Trash</button>
+      </nav>
+      <label class="hn-category-filter">Filter by category <select data-hn-filter><option value="">All categories</option></select></label>
+      <div class="hn-list" data-hn-list></div>
+      <button type="button" class="ws-text-button" data-hn-import>Import Markdown</button>
+      <details data-hn-migration><summary>Import existing notes</summary>
+        <p>Copy supported notes; originals remain unchanged. Keep the original backup for attachments, reminders, labels and revision history.</p>
+        <button type="button" class="ws-button" data-hn-preview-quick>Preview Hub quick notes</button>
+        <label>Standalone Notes JSON backup <input type="file" data-hn-backup accept=".json,application/json"/></label>
+        <p data-hn-migration-status role="status">No preview yet.</p>
+        <div data-hn-migration-rows></div>
+        <button type="button" class="ws-button" data-hn-commit hidden>Import previewed notes</button>
+        <button type="button" class="ws-button" data-hn-rollback hidden>Move last unchanged import to Trash</button>
+      </details>
+      <input type="file" data-hn-file accept=".md,.markdown,.txt,text/plain,text/markdown" hidden/>
+    </aside>
+    <section class="hn-editor" aria-label="Writing editor">
+      <div data-hn-empty class="hn-empty"><h2>Choose a note or start writing</h2><button type="button" class="ws-primary" data-hn-start>New note</button></div>
+      <div data-hn-writing hidden>
+        <div class="hn-editor-tools">
+          <button type="button" data-hn-back class="ws-button">Library</button>
+          <span data-hn-date></span>
+          <button type="button" class="ws-button" data-hn-focus aria-pressed="false">Focus writing</button>
+          <button type="button" class="ws-button" data-hn-export>Export .md</button>
+          <button type="button" class="ws-button" data-hn-pin>Pin</button>
+          <button type="button" class="ws-button" data-hn-archive>Archive</button>
+          <button type="button" class="ws-button" data-hn-trash>Trash</button>
+          <button type="button" class="ws-button" data-hn-restore hidden>Restore</button>
+        </div>
+        <div class="hn-paper">
+          <input data-hn-title aria-label="Note title" placeholder="Untitled" maxlength="500" autocomplete="off"/>
+          <input data-hn-category aria-label="Category" placeholder="Add category" maxlength="100" list="hn-categories" autocomplete="off"/>
+          <datalist id="hn-categories"></datalist>
+          <textarea data-hn-body aria-label="Note body" placeholder="Start writing…" spellcheck="true"></textarea>
+        </div>
+        <footer class="hn-footer"><span data-hn-count></span><span data-hn-save>Saved on this device</span></footer>
+        <div data-hn-recovery hidden><p>Unsaved edits are preserved. Save them as a separate note or export them before leaving.</p><button class="ws-button" type="button" data-hn-copy>Save as separate note</button><button class="ws-button" type="button" data-hn-retry>Retry save</button></div>
+      </div>
+    </section>
+  </div>
+</section>
+<script>import '../../scripts/workspace-notes';</script>

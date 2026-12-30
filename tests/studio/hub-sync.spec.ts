@@ -6,9 +6,10 @@ const base='http://127.0.0.1:4321';
 const jwt=(owner:string)=>['fixture',Buffer.from(JSON.stringify({sub:owner,client_id:configuration.clientId,iss:configuration.issuer+'/auth/v1',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'fixture'].join('.');
 function backend(options={sharing:false,probeEligible:false}) {
  const failures=new Map<string,number>();
+ const native=new Map<string,Map<string,{version:number;note:any}>>();let notesOffline=false,lostNative=false;
  const heads=new Map<string,{revision:number;state:unknown}>(),receipts=new Map<string,{hash:string;revision:number}>();
  let challenge='',exchanges=0,refreshes=0,probeDelay=0;let unavailable=false;const writes:{owner:string;state:any}[]=[];
- return {heads,failures,writes,delayProbe:(ms:number)=>probeDelay=ms,accountSignedIn:(value:boolean)=>options.probeEligible=value,exchanges:()=>exchanges,refreshes:()=>refreshes,offline:(value:boolean)=>unavailable=value,async device(browser:Browser,owner:string|null=OWNER,viewport={width:1440,height:1024},clock=false,storageMode:'normal'|'quota'|'session-blocked'|'idb-blocked'='normal') {
+ return {heads,failures,writes,native,notesOffline:(v:boolean)=>{notesOffline=v;},loseNative:()=>{lostNative=true;},delayProbe:(ms:number)=>probeDelay=ms,accountSignedIn:(value:boolean)=>options.probeEligible=value,exchanges:()=>exchanges,refreshes:()=>refreshes,offline:(value:boolean)=>unavailable=value,async device(browser:Browser,owner:string|null=OWNER,viewport={width:1440,height:1024},clock=false,storageMode:'normal'|'quota'|'session-blocked'|'idb-blocked'='normal') {
   const context=await browser.newContext({viewport,timezoneId:'Europe/Berlin',serviceWorkers:'block'});
   if(storageMode!=='normal')await context.addInitScript(mode=>{
    if(location.origin!=='https://thiepn.dev')return;
@@ -49,6 +50,15 @@ function backend(options={sharing:false,probeEligible:false}) {
    else if(rpc==='read_thiepn_hub_notes')result=[{user_id:uid,note_id:OTHER,title:'Connected Notes title',deleted_at:null,trashed_at:null,archived_at:null}];
    else if(rpc==='read_thiepn_hub_library')result={owner:uid,items:[{title:'Connected Library book',percentage:50}]};
    else if(rpc==='read_thiepn_hub_tms60')result={schemaVersion:1,providerId:'tms60',operation:'summary',requestId:data.p_request_id,context:{scope:'account',accountId:uid,workspaceId:null,grantRevision:data.p_revision,translationId:data.p_translation},status:'ready',privacy:'private',coverage:'translation-cloud-snapshot',observedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+60000).toISOString(),sourceUpdatedAt:null,data:{items:[],dueTaskCount:2,dueVerseCount:1,newVerseCount:3}};
+   else if(rpc.includes('hub_native_note')) {
+    expect(payload.client_id).toBe(configuration.clientId);
+    if(notesOffline){await route.abort('internetdisconnected');return;}
+    let records=native.get(uid);if(!records){records=new Map();native.set(uid,records);}
+    if(rpc==='list_thiepn_hub_native_notes')result={owner:uid,items:[...records].sort(([a],[b])=>a.localeCompare(b)).filter(([id])=>!data.p_after||id>data.p_after).map(([id,r])=>({id,version:r.version}))};
+    else if(rpc==='read_thiepn_hub_native_note')result={owner:uid,id:data.p_id,...records.get(data.p_id)};
+    else if(rpc==='sync_thiepn_hub_native_note'){expect(data.p_note.id).toBe(data.p_id);const old=records.get(data.p_id),v=old?.version??0;if(v!==data.p_base_version){result={owner:uid,id:data.p_id,status:'conflict',version:v};}else{records.set(data.p_id,{version:v+1,note:data.p_note});if(lostNative){lostNative=false;await route.abort('failed');return;}result={owner:uid,id:data.p_id,status:'applied',version:v+1};}}
+    else throw Error('Unexpected native RPC');
+   }
    else if(rpc==='read_thiepn_hub_workspace')result={owner:uid,...(heads.get(uid)??{revision:0,state:null})};
    else if(rpc==='sync_thiepn_hub_workspace') {
     const key=uid+':'+data.p_mutation_id,hash=JSON.stringify(data),old=receipts.get(key),head=heads.get(uid)??{revision:0,state:null};
@@ -364,4 +374,46 @@ test('launcher account switch returns to Connections and does not upload local l
   await expect(page.locator('#local-display-name')).toHaveValue('Local name only');
   expect(JSON.stringify(api.writes)).not.toContain('Local name only');
   await context.close();
+});
+
+test('Native Notes N03: authenticated two-device sync, offline conflict and isolation',async({browser})=>{
+ test.setTimeout(60_000);
+ const api=backend(),a=await api.device(browser),b=await api.device(browser);
+ const goto=async(p:Page)=>{await p.goto('https://thiepn.dev/home/notes/');await expect(p.locator('[data-hn-sync]')).toBeVisible();};
+ const synced=async(p:Page)=>{await p.locator('[data-hn-sync]').click();await expect(p.locator('[data-hn-status]')).toContainText(/Notes synced with your account|Synced · both versions preserved/);};
+ const body=(p:Page)=>p.getByRole('textbox',{name:'Note body'});
+ await goto(a.page);await a.page.getByRole('button',{name:'+ New note'}).click();
+ await a.page.getByRole('textbox',{name:'Note title'}).fill('Daily reflection');await body(a.page).fill('First');
+ await expect(a.page.locator('[data-hn-save]')).toHaveText('Saved on this device');await synced(a.page);
+ await goto(b.page);await synced(b.page);await b.page.getByRole('button',{name:/Daily reflection/}).click();await expect(body(b.page)).toHaveValue('First');
+ api.notesOffline(true);await body(b.page).fill('Offline second');await expect(b.page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+ await b.page.locator('[data-hn-sync]').click();await expect(b.page.locator('[data-hn-status]')).toContainText('sync unavailable');
+ await body(a.page).fill('First device edit');await expect(a.page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+ api.notesOffline(false);await synced(a.page);await synced(b.page);await expect(b.page.locator('[data-hn-list] button')).toHaveCount(2);await synced(a.page);
+ await expect(a.page.locator('[data-hn-list] button')).toHaveCount(2);
+ const other=await api.device(browser,OTHER);await goto(other.page);await synced(other.page);await expect(other.page.locator('[data-hn-list] button')).toHaveCount(0);
+ expect(api.native.get(OWNER)?.size).toBe(2);expect(api.native.get(OTHER)?.size).toBe(0);
+ await Promise.all([a.context.close(),b.context.close(),other.context.close()]);
+});
+test('Native Notes N03: lost response, permission denial and local recovery',async({browser})=>{
+ test.setTimeout(45_000);
+ const api=backend(),a=await api.device(browser);
+ await a.page.goto('https://thiepn.dev/home/notes/');await expect(a.page.locator('[data-hn-sync]')).toBeVisible();
+ api.notesOffline(true);
+ await a.page.getByRole('button',{name:'+ New note'}).click();await a.page.getByRole('textbox',{name:'Note title'}).fill('Local draft');
+ const body=a.page.getByRole('textbox',{name:'Note body'});await body.fill('Preserve this');
+ await expect(a.page.locator('[data-hn-save]')).toHaveText('Saved on this device');
+ api.notesOffline(false);api.loseNative();
+ await a.page.locator('[data-hn-sync]').click();
+ await expect(a.page.locator('[data-hn-status]')).toContainText('sync unavailable');
+ expect(api.native.get(OWNER)?.size).toBe(1);
+ await a.page.locator('[data-hn-sync]').click();await expect(a.page.locator('[data-hn-status]')).toHaveText('Notes synced with your account.');
+ expect([...api.native.get(OWNER)!.values()].at(0)?.version).toBe(1);
+ api.failures.set('sync_thiepn_hub_native_note',403);await body.fill('Denied but saved');
+ await expect(a.page.locator('[data-hn-save]')).toHaveText('Saved on this device');await a.page.locator('[data-hn-sync]').click();
+ await expect(a.page.locator('[data-hn-status]')).toContainText('sync unavailable');expect([...api.native.get(OWNER)!.values()].at(0)?.note.content).toBe('Preserve this');
+ await a.page.reload();await a.page.getByRole('button',{name:/Local draft/}).click();await expect(body).toHaveValue('Denied but saved');
+ api.failures.delete('sync_thiepn_hub_native_note');await a.page.locator('[data-hn-sync]').click();await expect(a.page.locator('[data-hn-status]')).toHaveText('Notes synced with your account.');
+ expect([...api.native.get(OWNER)!.values()].at(0)?.note.content).toBe('Denied but saved');
+ await a.context.close();
 });

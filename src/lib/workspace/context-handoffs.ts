@@ -1,7 +1,7 @@
 import { validDate, zonedInstant } from './model';
 import { uid, type Task, type Note, type CalendarEvent } from './types';
 
-export type WorkOrigin = { kind: 'task' | 'note' | 'event'; id: string; epoch: number };
+export type WorkOrigin = { kind: 'task' | 'note' | 'native-note' | 'event'; id: string; epoch: number };
 export type CalendarProposal = {
     taskId: string;
     title: string;

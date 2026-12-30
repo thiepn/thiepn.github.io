@@ -207,6 +207,7 @@ test('leaving Home removes the Library host and clears its private snapshot', as
   await page.locator('.ws-topbar [data-action=account]').click();
   await page.getByRole('link',{name:'Open reading connection'}).click();
   await expect(page).toHaveURL(HUB+'/home/');
-  await expect(page.locator('[data-private-library]')).toBeVisible();
+  await expect(page.locator('[data-private-library]:not([data-library-pilot])')).toBeVisible();
+  await expect(page.locator('[data-library-pilot]')).toHaveCount(0);
   await expect(page.locator('[data-library-items]')).toBeEmpty();
 });

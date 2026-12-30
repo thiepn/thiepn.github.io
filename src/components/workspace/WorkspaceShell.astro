@@ -24,9 +24,9 @@ import '../../styles/workspace-weekly-h19.css';
 import '../../styles/workspace-unified-h20.css';
 import '../../styles/hub-calendar-c1.css';
 import '@fontsource-variable/instrument-sans';
-interface Props { view?: 'home'|'tasks'|'calendar'|'trackers'|'settings'|'apps'|'connections'|'search'|'inbox'|'flows'|'documents' }
+interface Props { view?: 'home'|'tasks'|'calendar'|'trackers'|'settings'|'apps'|'connections'|'search'|'inbox'|'flows'|'documents'|'notes' }
 const {view='home'}=Astro.props;
-const staticView=['apps','connections','search','inbox','flows','documents'].includes(view);
+const staticView=['apps','connections','search','inbox','flows','documents','notes'].includes(view);
 // The pinned reading owner trusts /home/; keep its bridge on that host route.
 const readingHost = Astro.url.pathname === '/home/' || Astro.url.pathname === '/home';
 const entries=await getHubProjects();
@@ -40,7 +40,7 @@ const starterShortcuts = PROPOSED_QUICK_SHORTCUT_IDS.slice(0,4).flatMap(id=>{
   const app=starterAppChoices.find(item=>item.id===id);
   return app ? [app] : [];
 });
-const navigation=[['home','Workspace','/?desk','house'],['apps','Apps','/apps/','squares-four'],['tasks','Tasks','/home/tasks/','check-square'],['calendar','Calendar','/home/calendar/','calendar-blank'],['trackers','Trackers','/home/trackers/','chart-bar'],['documents','Documents','/home/documents/','notebook']];
+const navigation=[['home','Workspace','/?desk','house'],['apps','Apps','/apps/','squares-four'],['tasks','Tasks','/home/tasks/','check-square'],['calendar','Calendar','/home/calendar/','calendar-blank'],['trackers','Trackers','/home/trackers/','chart-bar'],['documents','Documents','/home/documents/','notebook'],['notes','Notes','/home/notes/','notebook']];
 ---
 <BaseLayout title={view==='apps'?'Apps — THIEPN HUB':'Workspace — THIEPN HUB'} description={view==='apps'?`Browse ${starterAppChoices.length} selected apps.`:'Your personal apps, tasks, calendar and trackers in one adaptable workspace.'} noindex={view!=='apps'} workspace>
   <div class="ws" data-workspace data-view={view} data-rail="expanded" data-calendar-private="pending">
@@ -55,7 +55,7 @@ const navigation=[['home','Workspace','/?desk','house'],['apps','Apps','/apps/',
       <header class="ws-topbar"><button class="ws-search-trigger" type="button" data-action="search"><Fragment set:html={icon('magnifying-glass')}/><span>Search everything in Hub · actions</span><kbd>Ctrl K</kbd></button><div class="ws-topbar-actions"><button class="ws-primary ws-icon-button" type="button" data-action="capture" aria-label="Quick capture in Hub"><Fragment set:html={icon('plus')}/></button><button class="ws-icon-button" type="button" data-action="account" aria-label="Account"><Fragment set:html={icon('user-circle')}/></button></div></header>
       <div class="ws-columns">
         <section class="ws-main" aria-labelledby="ws-title">
-          <header class="ws-page-heading"><div><h1 id="ws-title">{view==='apps'?'Apps':view==='documents'?'Documents':'Personal workspace'}</h1><p data-workspace-date>{view==='apps'?`${starterAppChoices.length} apps`: ''}</p></div><div class="ws-toolbar" data-toolbar>{view==='home' && <button class="ws-button" type="button" data-action="customize"><Fragment set:html={icon('sliders-horizontal')}/>Customize</button>}</div></header>
+          <header class="ws-page-heading"><div><h1 id="ws-title">{view==='apps'?'Apps':view==='documents'?'Documents':view==='notes'?'Notes':'Personal workspace'}</h1><p data-workspace-date>{view==='apps'?`${starterAppChoices.length} apps`: ''}</p></div><div class="ws-toolbar" data-toolbar>{view==='home' && <button class="ws-button" type="button" data-action="customize"><Fragment set:html={icon('sliders-horizontal')}/>Customize</button>}</div></header>
           <div class="ws-notice" data-workspace-notice role="status" hidden></div>
           <div data-workspace-recovery aria-live="polite" hidden></div>
           <div class="ws-handoff-return" data-handoff-return hidden aria-live="polite"></div>

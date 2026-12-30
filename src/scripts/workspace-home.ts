@@ -1,3 +1,6 @@
+import type {HubNotesRepository} from '../lib/notes/repository';
+import {newNote,noteTitle,type HubNote} from '../lib/notes/model';
+import type {NotesSync} from '../lib/notes/sync';
 import {saveTracker,saveTrackerLog,removeTracker,validateTrackerChange,validateTrackerLog} from '../lib/workspace/commands/trackers';
 import {workspaceAttention} from '../lib/workspace/attention';
 import {selectedShortcuts} from '../lib/workspace/selectors';
@@ -56,7 +59,7 @@ if (root)
     void setup(root);
 async function setup(root: HTMLElement) {
     let view = root.dataset.view ?? 'home';
-    const staticView=()=>['apps','connections','search','inbox','flows','documents'].includes(view);
+    const staticView=()=>['apps','connections','search','inbox','flows','documents','notes'].includes(view);
     const welcomeKey='thiepn:hub:welcome-dismissed';
     let welcomeDismissed=false;
     try { welcomeDismissed=localStorage.getItem(welcomeKey)==='1'; } catch { /* A UI preference must not block local work. */ }
@@ -96,6 +99,42 @@ async function setup(root: HTMLElement) {
     const apps = visibleHubApps(allApps);
     const visibleShortcut = (id: string) => id.startsWith('custom:') || isHubVisibleApp(resolveLaunch(id)?.id ?? id);
     let state: WorkspaceState | null = null, store: WorkspaceStore | null = null, channel: BroadcastChannel | null = null;
+    let nativeRepo:HubNotesRepository|null=null,nativeNotes:HubNote[]=[],nativeSync:NotesSync|null=null,nativeOpening:Promise<void>|null=null,nativeGeneration=0;
+    const nativeOwner=()=>state&&!locked&&!privacyHeld&&!state.preferences.hidden&&store&&root.dataset.calendarPrivate==='false'?store.key:null;
+    const clearNative=()=>{nativeGeneration++;nativeSync?.stop();nativeSync=null;nativeRepo?.close();nativeRepo=null;nativeNotes=[];nativeOpening=null;};
+    const visibleNative=()=>nativeRepo?.scope===nativeOwner()?nativeNotes:[];
+    function paintNative(){
+        if(searchDialog.open)renderSearch();
+        const overview=root.querySelector<HTMLElement>('[data-native-overview]');if(overview&&!overview.contains(document.activeElement)&&!editing&&nativeOwner())repaintOverview();
+        if(!editing&&!inputFocused()&&state&&nativeOwner())root.querySelectorAll<HTMLElement>('[data-widget-type=recent-captures] .ws-widget-body,[data-widget-type=continue] .ws-widget-body').forEach(body=>{const w=current().widgets.find(w=>w.id===body.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId);if(w&&!body.contains(document.activeElement))body.innerHTML=widgetBody(w);});
+    }
+    async function refreshNative(requestSync=false){
+        const owner=nativeOwner();if(!owner){clearNative();return;}
+        if(nativeRepo&&nativeRepo.scope!==owner)clearNative();
+        const ticket=nativeGeneration;
+        // Passive database discovery must never hold the explicit search/capture
+        // opening lock: some browsers delay enumeration during storage startup.
+        if(!nativeRepo&&!nativeOpening&&!requestSync&&view!=='notes'){
+            try{if(typeof indexedDB.databases!=='function'||!(await indexedDB.databases()).some(db=>db.name==='thiepn-hub-notes-v1'))return;}catch{return;}
+            if(ticket!==nativeGeneration||nativeOwner()!==owner)return;
+        }
+        if(nativeOpening){await nativeOpening;if(requestSync&&nativeOwner()===owner){if(nativeSync)nativeSync.schedule(0);else if(!nativeRepo||(view!=='notes'&&owner.startsWith('user:')))void refreshNative(true);}return;}
+        const work=(async()=>{let repo=nativeRepo;try{
+            if(!repo){
+                const {HubNotesRepository}=await import('../lib/notes/repository');if(ticket!==nativeGeneration||nativeOwner()!==owner)return;repo=new HubNotesRepository(owner);await repo.open();if(ticket!==nativeGeneration||nativeOwner()!==owner){repo.close();return;}nativeRepo=repo;}
+            const rows=await repo.list();if(ticket!==nativeGeneration||nativeOwner()!==owner||repo!==nativeRepo)return;
+            nativeNotes=rows;paintNative();
+            // Notes page owns its own editor-aware synchronization. Other Hub routes
+            // sync native records only when already present or explicitly searched/captured.
+            if(view!=='notes'&&owner.startsWith('user:')&&(rows.length||requestSync)&&!nativeSync){
+                const current=()=>ticket===nativeGeneration&&nativeOwner()===owner&&nativeRepo===repo;
+                const [{NotesSync},{nativeNotesTransport}]=await Promise.all([import('../lib/notes/sync'),import('./native-notes-transport')]);if(!current())return;
+                nativeSync=new NotesSync({owner:owner.slice(5),store:repo,transport:nativeNotesTransport(owner.slice(5)),canApply:current,status:()=>{},changed:async()=>{if(current()){const rows=await repo!.list();if(current()){nativeNotes=rows;paintNative();}}}});nativeSync.schedule(0);
+            }else if(requestSync)nativeSync?.schedule(0);
+        }catch{if(ticket===nativeGeneration){nativeNotes=[];paintNative();}}})();
+        nativeOpening=work;try{await work;}finally{if(nativeOpening===work)nativeOpening=null;}
+    }
+    const signalNative=()=>{window.dispatchEvent(new Event('hub:native-notes-captured'));try{const c=new BroadcastChannel('thiepn-hub-native-notes-changed');c.postMessage('changed');c.close();}catch{/* refresh on focus */}};
     let editing: EditDraft | null = null, layoutUndo: Workspace[] = [], layoutRedo: Workspace[] = [];
     let recoveryDraft: EditDraft | null = null, storageReady = false, locked = false, dirty = false, epoch = 0, conflict = false;
     let selected = dayKey(Intl.DateTimeFormat().resolvedOptions().timeZone), month = selected.slice(0, 7) + '-01';
@@ -254,7 +293,7 @@ async function setup(root: HTMLElement) {
         if (panel && state && !privacyHeld && !state.preferences.hidden) {
             panel.innerHTML = renderIntegratedHome(state, languageStatus, languageCards, languageCheckedAt, apps, {
                 status: folioStatus, snapshot: folioSnapshot,
-            }, {status: notesSourceStatus, snapshot: notesSource});
+            }, {status: notesSourceStatus, snapshot: notesSource},visibleNative());
         }
         const todayPanel = root.querySelector<HTMLElement>('[data-source-today]');
         if (todayPanel && state && !privacyHeld && !state.preferences.hidden) {
@@ -549,13 +588,13 @@ async function setup(root: HTMLElement) {
     /** Both the capture dialog and existing widget submit through the original mutation writer. */
     function captureFields(id: string, compact=false) {
         if(compact)return `<label class="ws-sr" for="capture-${esc(id)}">Capture a task or note</label><textarea id="capture-${esc(id)}" name="body" data-capture-draft data-compact-capture maxlength="10000" rows="2" placeholder="A thought, task or note…" required>${esc(state!.captureDraft)}</textarea><select name="kind" data-capture-kind aria-label="Capture destination"><option value="note">Hub note</option><option value="task">Hub task · Inbox</option></select>`;
-        const notes = providerAction('notes','capture-text') ?? '/apps/';
+        const notes = '/home/notes/';
         return `<div class="ws-capture-routing">
             <label class="ws-field" for="capture-${esc(id)}">What do you want to capture?
               <textarea id="capture-${esc(id)}" name="body" data-capture-draft maxlength="10000" rows="4" placeholder="First line: a clear title&#10;Optional details below…" required>${esc(state!.captureDraft)}</textarea>
             </label>
             <label class="ws-field">Save in this device
-              <select name="kind" data-capture-kind aria-label="Capture destination"><option value="note">Local note</option><option value="task">Local task</option></select>
+              <select name="kind" data-capture-kind aria-label="Capture destination"><option value="note">Native Notes</option><option value="task">Local task</option></select>
             </label>
             <div data-capture-task-options hidden>
               <div class="ws-form-row">
@@ -569,12 +608,30 @@ async function setup(root: HTMLElement) {
               <label class="ws-field" data-capture-custom-date hidden>Custom due date<input name="customDate" type="date" value="${esc(today())}"/></label>
 
             </div>
-            <div class="ws-capture-handoff"><span>Prefer the Notes app? Text is never transferred automatically.</span>
+            <div class="ws-capture-handoff"><span>Open native Notes to continue writing.</span>
               <button type="button" class="ws-text-button" data-action="save-capture-draft">Save draft now</button>
               <button type="button" class="ws-text-button" data-action="copy-capture">Copy draft</button>
-              <a href="${esc(notes)}" rel="noreferrer">Open Notes ↗</a></div>
+              <a href="${esc(notes)}" rel="noreferrer">Open Notes</a></div>
 
           </div>`;
+    }
+    async function saveNativeCapture(title:string,body:string,id:string,updatedAt:string) {
+            const owner=nativeOwner(),own=epoch;if(!owner)throw Error('Workspace is unavailable.');
+            const key='thiepn:hub-native-capture:'+owner;let note:HubNote;
+            // Durable intent before the separate Notes transaction. A failed workspace
+            // draft clear can be retried without creating a second note.
+            try{const pending=JSON.parse(sessionStorage.getItem(key)??'null') as HubNote|null;
+                note=pending&&pending.title===title&&pending.content===body?pending:newNote(id,Date.parse(updatedAt),{title:title,content:body,category:''});
+                sessionStorage.setItem(key,JSON.stringify(note));
+            }catch{throw Error('Capture recovery storage unavailable. Your draft is retained.');}
+            const {HubNotesRepository}=await import('../lib/notes/repository');if(own!==epoch||nativeOwner()!==owner)throw Error('Workspace changed.');
+            const repo=new HubNotesRepository(owner);try{await repo.open();if(own!==epoch||nativeOwner()!==owner)throw Error('Workspace changed.');await repo.capture(note);}finally{repo.close();}
+            if(own!==epoch||nativeOwner()!==owner)throw Error('Note saved on the original device workspace; account changed.');
+            signalNative();await refreshNative(true);
+            if(own!==epoch||nativeOwner()!==owner)throw Error('Note saved on the original device workspace; account changed.');
+            await mutate(s=>{s.captureDraft='';},'Note captured in Hub',false,false,true);
+            if(dirty)throw Error('Note saved; draft clear pending. Retry to recover.');
+            try{sessionStorage.removeItem(key);}catch{/* saved note remains */}
     }
     async function saveCaptureData(data: FormData) {
         if (!state || locked) throw new Error('Workspace is unavailable.');
@@ -587,12 +644,15 @@ async function setup(root: HTMLElement) {
             today: today(),
         });
         clearTimeout(captureTimer);
+        if(prepared.kind==='note'){
+            await saveNativeCapture(prepared.note.title,prepared.note.body,prepared.note.id,prepared.note.updatedAt);
+            return;
+        }
         await mutate(s => {
-            if (prepared.kind === 'task') s.tasks.push(prepared.task);
-            else s.notes.unshift(prepared.note);
+            s.tasks.push(prepared.task);
             s.captureDraft = '';
-            activity(s, `Captured ${prepared.kind}: ${prepared.kind === 'task' ? prepared.task.title : prepared.note.title}`, prepared.kind);
-        }, prepared.kind === 'task' ? 'Task captured in Hub' : 'Note captured in Hub');
+            activity(s, `Captured task: ${prepared.task.title}`, 'task');
+        }, 'Task captured in Hub');
     }
     function paintFocusTime(message?:string) {
         const clock=root.querySelector<HTMLElement>('[data-focus-clock]');
@@ -737,7 +797,7 @@ async function setup(root: HTMLElement) {
     function widgetBody(w: Widget) {
         if (w.typeVersion > 1)
             return empty('Newer widget version', 'This widget is preserved. Update the app to use it.');
-        const utility = utilityWidget(w, state!, apps, today());
+        const utility = utilityWidget(w, state!, apps, today(),visibleNative());
         if (utility !== null) return utility;
         switch (w.type) {
             case 'app-shortcuts': {
@@ -748,8 +808,9 @@ async function setup(root: HTMLElement) {
                 return `<div class="ws-shortcuts" data-variant="${esc(w.view)}">${chosen.map((a, i) => `<a href="${esc(w.config.useActions === false ? a.url : a.action?.url ?? a.url)}" rel="noreferrer" class="ws-app" data-launch="${esc(a.id)}"><span class="ws-app-icon" data-color="${i % 4}">${icon(a.icon)}</span><div><strong>${esc(a.title)}</strong><small>${esc(a.category==='external'?'External link':w.config.useActions === false ? 'Open app' : a.action?.label ?? 'Open app')}</small></div></a>`).join('')}</div>${missing.map(id=>`<div class="ws-row"><span>Unavailable shortcut: ${esc(id)}</span>${button('configure-widget','Repair',w.id)}</div>`).join('')}${!chosen.length ? empty('No shortcuts', '') + button('configure-widget', 'Choose shortcuts', w.id) : ''}`;
             }
             case 'continue': {
-                const recent = [...state!.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, w.view === 'detailed' ? 6 : 4);
-                const local = recent.length ? recent.map(n => `<div class="ws-row"><span class="ws-app-icon">${icon('notebook')}</span><div><strong>${esc(n.title)}</strong><small>${esc(new Date(n.updatedAt).toLocaleDateString())}</small>${w.view === 'detailed' ? `<small>${esc(n.body.slice(0, 90))}</small>` : ''}</div>${button('edit-note', 'Open', n.id)}${button('context-note', 'Next', n.id, 'ws-text-button')}</div>`).join('')
+                const native=visibleNative().filter(n=>n.trashedAt===null&&n.archivedAt===null);
+                const recent=[...native.map(n=>({id:n.id,title:noteTitle(n),body:n.content,updatedAt:new Date(n.updatedAt).toISOString(),native:true})),...state!.notes.filter(n=>!native.some(m=>m.id===n.id&&m.title===n.title&&m.content===n.body)).map(n=>({...n,native:false}))].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,w.view==='detailed'?6:4);
+                const local = recent.length ? recent.map(n => `<div class="ws-row"><span class="ws-app-icon">${icon('notebook')}</span><div><strong>${esc(n.title)}</strong><small>${esc(new Date(n.updatedAt).toLocaleDateString())}</small>${w.view === 'detailed' ? `<small>${esc(n.body.slice(0, 90))}</small>` : ''}</div>${button(n.native?'open-native-note':'edit-note', 'Open', n.id)}${button(n.native?'context-native-note':'context-note', 'Next', n.id, 'ws-text-button')}</div>`).join('')
                     : empty('No recent notes', '', 'capture', 'New note');
                 return connectedHTML() + `${local}<a class="ws-text-button" href="/home/connections/">Connections →</a>`;
             }
@@ -797,7 +858,7 @@ async function setup(root: HTMLElement) {
                     languages: {status: languageStatus, cards: languageCards}, apps
                 });
             if(mode==='focus')return menu+renderFocusPanel(state!,today(),focus);
-            return menu+renderGrid()+(editing?'':'<div data-native-overview>'+renderIntegratedHome(state!,languageStatus,languageCards,languageCheckedAt,apps,{status:folioStatus,snapshot:folioSnapshot},{status:notesSourceStatus,snapshot:notesSource})+'</div>');
+            return menu+renderGrid()+(editing?'':'<div data-native-overview>'+renderIntegratedHome(state!,languageStatus,languageCards,languageCheckedAt,apps,{status:folioStatus,snapshot:folioSnapshot},{status:notesSourceStatus,snapshot:notesSource},visibleNative())+'</div>');
         }
         return renderGrid();
 
@@ -867,7 +928,7 @@ async function setup(root: HTMLElement) {
         rail.setAttribute('aria-expanded', String(state.preferences.rail));
         rail.setAttribute('aria-label', state.preferences.rail ? 'Collapse sidebar' : 'Expand sidebar');
         if (!staticView()) $('[data-workspace-date]').textContent = dateLabel(today(), true);
-        $('#ws-title').textContent = staticView() ? ({apps:'Apps',connections:'Connections',search:'Search',inbox:'Inbox',flows:'Workflow guides',documents:'Documents'}[view]??'Hub') : (privacyHeld || state.preferences.hidden) ? 'Personal workspace' : view === 'home' ? (editing?.workspace.title ?? current().title) : view[0]!.toUpperCase() + view.slice(1);
+        $('#ws-title').textContent = staticView() ? ({apps:'Apps',connections:'Connections',search:'Search',inbox:'Inbox',flows:'Workflow guides',documents:'Documents',notes:'Notes'}[view]??'Hub') : (privacyHeld || state.preferences.hidden) ? 'Personal workspace' : view === 'home' ? (editing?.workspace.title ?? current().title) : view[0]!.toUpperCase() + view.slice(1);
         const welcome=$<HTMLElement>('[data-visitor-welcome]');
         // The static shell is visible before workspace event handlers and guest state are ready.
         welcome.querySelector<HTMLButtonElement>('[data-action="welcome-start"]')!.disabled = false;
@@ -1033,10 +1094,16 @@ async function setup(root: HTMLElement) {
         }
     }
     {
-        // A document initially served at /apps/ has no reading host. A
-        // hash-only navigation there must load the trusted document first.
+        // Firefox can treat a return to the original Home URL as hash-only
+        // navigation after history changes. A detached host is no longer
+        // authoritative; reload the trusted document before reopening it.
         window.addEventListener('hashchange', () => {
-            if (location.pathname === '/home/' && location.hash === '#reading' && !readingShell) location.reload();
+            if (location.pathname !== '/home/' || location.hash !== '#reading') return;
+            if (!readingShell?.isConnected) location.reload();
+            else if (view === 'home' && state && !account.open) {
+                account.showModal(); syncReadingPanels();
+                history.replaceState(null, '', '/home/'); committedUrl = '/home/';
+            }
         });
         root.addEventListener('click', event => {
             const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
@@ -1051,6 +1118,9 @@ async function setup(root: HTMLElement) {
             void navigateWorkspace(url);
         });
         window.addEventListener('popstate', () => {
+            // A reading intent is handled by hashchange, not workspace shell
+            // navigation (which closes the dialog and rewrites the URL).
+            if (location.pathname === '/home/' && location.hash === '#reading') return;
             if (routes[location.pathname] && (location.pathname !== '/' || location.search)) void navigateWorkspace(new URL(location.href), true);
         });
     }
@@ -1061,6 +1131,7 @@ async function setup(root: HTMLElement) {
         const origin=handoffOrigin;
         return origin.kind==='task' ? state.tasks.find(t=>t.id===origin.id) :
             origin.kind==='note' ? state.notes.find(n=>n.id===origin.id) :
+            origin.kind==='native-note'?nativeOrigin(origin.id):
             state.events.find(e=>e.id===origin.id);
     }
     function renderHandoffBar() {
@@ -1080,7 +1151,7 @@ async function setup(root: HTMLElement) {
             toast('Personal content is hidden or unavailable. Open the local workspace first.');return false;
         }
         const exists=kind==='task'?state.tasks.some(t=>t.id===id):
-            kind==='note'?state.notes.some(n=>n.id===id):state.events.some(e=>e.id===id);
+            kind==='note'?state.notes.some(n=>n.id===id):kind==='native-note'?!!nativeOrigin(id):state.events.some(e=>e.id===id);
         if(!exists){toast('That source record is no longer available.');return false;}
         handoffOrigin={kind,id,epoch};
         renderHandoffBar();
@@ -1103,15 +1174,17 @@ async function setup(root: HTMLElement) {
         openForm('Next actions · Hub task',details,()=>{});
         $('[data-dialog-submit]').hidden=true;
     }
-    function showNoteContext(id:string) {
-        if(!startHandoff('note',id))return;
-        const note=state!.notes.find(n=>n.id===id)!;
+    function nativeOrigin(id:string):Note|undefined{const n=visibleNative().find(n=>n.id===id&&n.trashedAt===null);return n?{id:n.id,title:noteTitle(n),body:n.content,updatedAt:new Date(n.updatedAt).toISOString()}:undefined;}
+    function openNativeNote(id:string){if(nativeOrigin(id))location.href='/home/notes/#note='+id;}
+    function showNoteContext(id:string,native=false) {
+        if(!startHandoff(native?'native-note':'note',id))return;
+        const note=(native?nativeOrigin(id):state!.notes.find(n=>n.id===id))!;
         const ownerUrl=providerAction('notes','capture-text');
         const html=`<div class="ws-context-summary"><strong>${esc(note.title)}</strong>
           <p>Hub local note · last edited ${esc(new Date(note.updatedAt).toLocaleDateString())}</p>
           <div class="ws-context-actions">
-            ${button('edit-note','Edit original note',id)}
-            ${button('create-task-from-note','Draft a Hub task',id)}
+            ${button(native?'open-native-note':'edit-note','Edit original note',id)}
+            ${button(native?'create-task-from-native-note':'create-task-from-note','Draft a Hub task',id)}
             <a class="ws-button" href="/home/tasks/">Hub Tasks</a>
             ${ownerUrl?`<a class="ws-button" href="${esc(ownerUrl)}" rel="noreferrer">Open owner Notes ↗</a>`:''}
           </div></div>`;
@@ -1473,6 +1546,7 @@ async function setup(root: HTMLElement) {
             const next: Note = { id: note?.id ?? uid(), title: String(data.get('title')).trim(), body: String(data.get('body')), updatedAt: stamp() };
             if (!next.title)
                 throw new Error('Enter a title.');
+            if(!note){await saveNativeCapture(next.title,next.body,next.id,next.updatedAt);return;}
             await mutate(s => {
                 const ix = s.notes.findIndex(n => n.id === next.id);
                 if (ix >= 0)
@@ -1818,7 +1892,7 @@ async function setup(root: HTMLElement) {
                 languageStatus === 'ready' ? languageCards : [],
             apps,
         }) : [];
-        const result = findPalette({apps, state:canRead ? state : null, sources:sourceRows,
+        const result = findPalette({apps, state:canRead ? state : null, sources:sourceRows, nativeNotes:canRead?visibleNative():[],
             query:searchQuery, scope:searchScope, route:location.pathname,
             today:state ? today() : dayKey(Intl.DateTimeFormat().resolvedOptions().timeZone)});
         const scopes = $('[data-palette-scopes]');
@@ -1848,6 +1922,7 @@ async function setup(root: HTMLElement) {
         $<HTMLInputElement>('#workspace-search').value = '';
         renderSearch();
         if (!searchDialog.open) searchDialog.showModal();
+        void refreshNative(true);
         $<HTMLInputElement>('#workspace-search').focus();
     }
     function executePalette(command: string, resourceId: string) {
@@ -2048,6 +2123,17 @@ async function setup(root: HTMLElement) {
             case 'context-task':
                 showTaskContext(id);
                 break;
+            case 'open-native-note':
+                openNativeNote(id);
+                break;
+            case 'context-native-note':
+                showNoteContext(id,true);
+                break;
+            case 'create-task-from-native-note': {
+                if(!startHandoff('native-note',id))break;
+                const note=nativeOrigin(id);if(note)editTask('',noteTaskSeed(note));
+                break;
+            }
             case 'context-note':
                 showNoteContext(id);
                 break;
@@ -2080,6 +2166,7 @@ async function setup(root: HTMLElement) {
                 if(!origin || !originalHandoffRecord()){toast('Original record is no longer available.');handoffOrigin=null;renderHandoffBar();break;}
                 if(origin.kind==='task')editTask(origin.id);
                 else if(origin.kind==='note')editNote(origin.id);
+                else if(origin.kind==='native-note')openNativeNote(origin.id);
                 else editEvent(origin.id);
                 break;
             }
@@ -2961,6 +3048,7 @@ async function setup(root: HTMLElement) {
         root.querySelectorAll<HTMLElement>('[data-action=cloud-review]').forEach(el=>el.hidden=true);
         root.querySelectorAll<HTMLElement>('[data-action=guest-import]').forEach(el=>el.hidden=!managedAccountEnabled || identity.status!=='signed-in');
         $('[data-storage-label]').textContent = identity.status === 'signed-in' ? 'THIEPN Account' : 'This device';
+        clearNative();
         root.dataset.calendarPrivate = 'pending';
         resetLanguages();
         const verifyingScope = identity.status === 'signed-in' ? 'user:' + identity.id :
@@ -3162,6 +3250,14 @@ async function setup(root: HTMLElement) {
             openForm('Review sync changes', '<p>Both versions are preserved. Export a backup before choosing which version should be shared with your devices.</p>' + select('Use workspace', 'choice', [['local','Keep this device’s version'],['remote','Use the account version']], 'local') + button('export','Export this device’s backup') + button('export-cloud-recovery','Export the account backup'), async data => { dialog.close(); await cloud?.resolve(data.get('choice') === 'remote' ? 'remote' : 'local'); });
         })();
     });
+    const nativeObserver=new MutationObserver(()=>{if(!nativeOwner())clearNative();else void refreshNative(searchDialog.open);});
+    nativeObserver.observe(root,{attributes:true,attributeFilter:['data-calendar-private']});
+    window.addEventListener('hub:native-notes-changed',()=>void refreshNative(false));
+    const nativeChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('thiepn-hub-native-notes-changed'):null;
+    if(nativeChannel)nativeChannel.onmessage=()=>void refreshNative(false);
+    window.addEventListener('focus',()=>void refreshNative(!!nativeSync));
+    window.addEventListener('online',()=>void refreshNative(!!nativeSync));
+    window.addEventListener('pagehide',e=>{if(!e.persisted){clearNative();nativeObserver.disconnect();nativeChannel?.close();}});
     window.addEventListener('hub:identity' , event => void loadIdentity((event as CustomEvent<HubIdentity>).detail));
     window.addEventListener('online',()=>{updateReturnPanel();updateRecoveryStrip();});
     window.addEventListener('offline',()=>{updateReturnPanel();updateRecoveryStrip();});
