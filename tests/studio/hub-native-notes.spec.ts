@@ -155,13 +155,21 @@ test('migration rollback never trashes a note edited since import',async({page})
  await expect(page.getByRole('textbox',{name:'Note body'})).toHaveValue('After import — preserve this edit');
 });
 test('fresh Home does not create native notes storage until explicit use',async({page})=>{
- await page.addInitScript(()=>{const open=indexedDB.open.bind(indexedDB);const names:string[]=[];Object.assign(window,{fixtureNativeOpens:names});indexedDB.open=(name,version)=>{names.push(name);return open(name,version);};});
+ // WebKit can recreate the IDBFactory JS wrapper, losing instance-level
+ // monkey patches. Observe the prototype and the actual database catalogue.
+ await page.addInitScript(()=>{
+  const open=IDBFactory.prototype.open,names:string[]=[];
+  Object.assign(window,{fixtureNativeOpens:names});
+  IDBFactory.prototype.open=function(name,version){names.push(name);return version===undefined?open.call(this,name):open.call(this,name,version);};
+ });
  await page.goto('/home/');await expect(page.locator('[data-workspace-status]')).toHaveText('Workspace saved locally');
  await expect(page.locator('[data-workspace]')).toHaveAttribute('data-calendar-private','false');
  expect(await page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).not.toContain('thiepn-hub-notes-v1');
+ expect(await page.evaluate(async()=> (await indexedDB.databases()).map(db=>db.name))).not.toContain('thiepn-hub-notes-v1');
  await page.locator('[data-action=search]').first().click();
  await expect(page.locator('[data-search-dialog]')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>((window as unknown as {fixtureNativeOpens:string[]}).fixtureNativeOpens))).toContain('thiepn-hub-notes-v1');
+ await expect.poll(()=>page.evaluate(async()=> (await indexedDB.databases()).find(db=>db.name==='thiepn-hub-notes-v1')?.version)).toBe(2);
 });
 test('existing Hub quick note is copied without modifying the original and exported as Markdown',async({page})=>{
  const id='70000000-0000-4000-8000-000000000007';
@@ -177,12 +185,19 @@ test('existing Hub quick note is copied without modifying the original and expor
  expect(original).toMatchObject({id,title:'Legacy quick fixture',body:'Markdown **body**'});
 });
 test('explicit search does not wait for passive database enumeration',async({page})=>{
- await page.addInitScript(()=>{Object.defineProperty(indexedDB,'databases',{value:()=>new Promise(()=>{})});const open=indexedDB.open.bind(indexedDB);indexedDB.open=(name,version)=>{if(name==='thiepn-hub-notes-v1')Object.assign(window,{fixtureNativeOpened:true});return open(name,version);};});
+ await page.addInitScript(()=>{
+  const enumerate=IDBFactory.prototype.databases;
+  const fixture={calls:0,databases:()=>enumerate.call(indexedDB)};
+  Object.assign(window,{fixtureNativeDiscovery:fixture});
+  // Keep the application's passive enumeration pending, but allow the test
+  // to query the actual database catalogue without creating anything.
+  IDBFactory.prototype.databases=function(){fixture.calls++;return new Promise(()=>{});};
+ });
  await page.goto('/home/');await expect(page.locator('[data-workspace]')).toHaveAttribute('data-calendar-private','false');
+ const discovered=()=>page.evaluate(()=> (window as unknown as {fixtureNativeDiscovery:{calls:number}}).fixtureNativeDiscovery.calls);
+ const nativeVersion=()=>page.evaluate(async()=> (await (window as unknown as {fixtureNativeDiscovery:{databases:()=>Promise<IDBDatabaseInfo[]>}}).fixtureNativeDiscovery.databases()).find(db=>db.name==='thiepn-hub-notes-v1')?.version);
+ await expect.poll(discovered).toBeGreaterThan(0);
+ expect(await nativeVersion()).toBeUndefined();
  await page.locator('[data-action=search]').first().click();await expect(page.locator('[data-search-dialog]')).toBeVisible();
- await expect.poll(()=>page.evaluate(async()=>{
-  // Opening does not depend on enumeration; inspect the existing database version
-  // without accidentally creating it in the assertion.
-  return (window as unknown as {fixtureNativeOpened?:boolean}).fixtureNativeOpened===true;
- })).toBe(true);
+ await expect.poll(nativeVersion).toBe(2);
 });

@@ -209,3 +209,21 @@ does not delete native notes; preserve the additive stores and backups.
   remains a required CI gate, including WebKit.
 - No release authorization is implied. No deployment, Account provisioning,
   user data migration or standalone Notes retirement has occurred.
+
+### WebKit CI instrumentation qualification
+
+- Exact head `b8a83a5d`: Library run 52235112156 and Reading Pilot
+  run 52235112153 passed. Development run 52235112136 reported 1,260
+  passing, four skipped and two unexpected tests; both failures were
+  WebKit native Notes IndexedDB initialization assertions.
+- Reproduced both failures on Playwright WebKit 26.5 (v2311). Diagnostic
+  inspection of the actual database catalogue showed the native Notes
+  database present at schema version 2 despite the instance-level
+  observer missing the open call. The repair observes the factory
+  prototype and independently checks the actual database catalogue.
+  The pending-enumeration case now also proves passive discovery is
+  pending and that explicit search still initializes schema version 2.
+- The corrected pair passed three consecutive repetitions in WebKit
+  (6/6) and in Chromium (2/2); Astro typecheck reported zero errors and zero warnings.
+  No application code, CI configuration or release requirements changed
+  in this repair. Exact-head mandatory CI remains required.
